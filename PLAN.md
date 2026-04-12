@@ -22,7 +22,7 @@
 
 **Структура директорий:**
 
-- [ ] Создать структуру директорий по ТЗ:
+- [x] Создать структуру директорий по ТЗ:
   ```
   mkdir -p cmd/api cmd/worker
   mkdir -p internal/{api/{handler,middleware,grpc},core/{notification,routing,template,scheduler,dedup},worker/{email,sms,push,inapp,bulk},provider/{email,sms,push},storage/{postgres,redis,clickhouse},domain,infra/{kafka,s3,telemetry,config}}
@@ -31,8 +31,8 @@
 
 **Go модуль и зависимости:**
 
-- [ ] Инициализировать модуль: `go mod init notification-service`
-- [ ] Установить основные зависимости:
+- [x] Инициализировать модуль: `go mod init notification-service`
+- [x] Установить основные зависимости:
   ```bash
   go get github.com/go-chi/chi/v5
   go get github.com/spf13/viper
@@ -46,15 +46,15 @@
 
 **Инструменты качества кода:**
 
-- [ ] Установить `golangci-lint`:
+- [x] Установить `golangci-lint`:
   ```bash
   go install github.com/golangci/golangci-lint/cmd/golangci-lint@latest
   ```
-- [ ] Установить `goimports`:
+- [x] Установить `goimports`:
   ```bash
   go install golang.org/x/tools/cmd/goimports@latest
   ```
-- [ ] Создать `.golangci.yml` в корне:
+- [x] Создать `.golangci.yml` в корне:
   ```yaml
   linters:
     enable:
@@ -85,7 +85,7 @@
 
 **Makefile:**
 
-- [ ] Создать `Makefile`:
+- [x] Создать `Makefile`:
   ```makefile
   .PHONY: build test lint fmt vet docker-up docker-down migrate-up migrate-down
 
@@ -132,10 +132,10 @@
 
 **Прочее:**
 
-- [ ] Добавить `.gitignore` (Go-шаблон + `.env` + `bin/`)
-- [ ] Создать `config/config.example.yaml` (структура из ТЗ раздел «Локальный запуск»)
-- [ ] Проверить: `make vet` и `make lint` выполняются без ошибок на пустом проекте
-- [ ] Коммит: `chore: init project structure`
+- [x] Добавить `.gitignore` (Go-шаблон + `.env` + `bin/`)
+- [x] Создать `config/config.example.yaml` (структура из ТЗ раздел «Локальный запуск»)
+- [x] Проверить: `make vet` и `make lint` выполняются без ошибок на пустом проекте
+- [x] Коммит: `chore: init project structure`
 
 ---
 
@@ -143,16 +143,16 @@
 
 **Файлы:** `internal/domain/`
 
-- [ ] `internal/domain/channel.go` — тип `Channel string` + константы (`ChannelEmail`, `ChannelSMS`, `ChannelPush`, `ChannelInApp`)
-- [ ] `internal/domain/priority.go` — тип `Priority string` + константы (`Critical`, `High`, `Normal`, `Low`)
-- [ ] `internal/domain/status.go` — тип `Status string` + константы (`Queued`, `Dispatched`, `Delivered`, `Failed`, `Scheduled`)
-- [ ] `internal/domain/notification.go` — struct `Notification` (все поля из таблицы `notifications` в ТЗ раздел 7)
-- [ ] `internal/domain/message.go` — struct `Message` (то, что уходит в воркер: To, Subject, BodyHTML, BodyText, Attachments, Metadata)
-- [ ] `internal/domain/template.go` — struct `Template` (поля из таблицы `templates`)
-- [ ] `internal/domain/preference.go` — struct `UserPreference`, `QuietHours`, `OptOut`
-- [ ] `internal/domain/attachment.go` — struct `Attachment`
-- [ ] Написать unit-тесты на валидацию доменных типов (`internal/domain/*_test.go`)
-- [ ] Коммит: `feat: add domain models`
+- [x] `internal/domain/channel.go` — тип `Channel string` + константы (`ChannelEmail`, `ChannelSMS`, `ChannelPush`, `ChannelInApp`)
+- [x] `internal/domain/priority.go` — тип `Priority string` + константы (`Critical`, `High`, `Normal`, `Low`)
+- [x] `internal/domain/status.go` — тип `Status string` + константы (`Queued`, `Dispatched`, `Delivered`, `Failed`, `Scheduled`)
+- [x] `internal/domain/notification.go` — struct `Notification` (все поля из таблицы `notifications` в ТЗ раздел 7)
+- [x] `internal/domain/message.go` — struct `Message` (то, что уходит в воркер: To, Subject, BodyHTML, BodyText, Attachments, Metadata)
+- [x] `internal/domain/template.go` — struct `Template` (поля из таблицы `templates`)
+- [x] `internal/domain/preference.go` — struct `UserPreference`, `QuietHours`, `OptOut`
+- [x] `internal/domain/attachment.go` — struct `Attachment`
+- [x] Написать unit-тесты на валидацию доменных типов (`internal/domain/*_test.go`)
+- [x] Коммит: `feat: add domain models`
 
 ---
 
@@ -160,10 +160,10 @@
 
 **Файлы:** `internal/infra/config/`
 
-- [ ] `internal/infra/config/config.go` — struct `Config` (Server, Postgres, Redis, Kafka, S3, Providers)
-- [ ] `internal/infra/config/loader.go` — функция `Load() (*Config, error)` через `viper` (читает `config.yaml` + env-переменные)
-- [ ] Написать тест: загрузка конфига из тестового yaml-файла
-- [ ] Коммит: `feat: add config loader`
+- [x] `internal/infra/config/config.go` — struct `Config` (Server, Postgres, Redis, Kafka, S3, Providers)
+- [x] `internal/infra/config/loader.go` — функция `Load() (*Config, error)` через `viper` (читает `config.yaml` + env-переменные)
+- [x] Написать тест: загрузка конфига из тестового yaml-файла
+- [x] Коммит: `feat: add config loader`
 
 ---
 
@@ -171,11 +171,11 @@
 
 **Файл:** `deploy/docker-compose.yml`
 
-- [ ] Добавить сервисы: `postgres:15`, `redis:7`, `zookeeper`, `kafka` (confluentinc/cp-kafka), `kafka-ui` (опционально)
-- [ ] Прописать healthcheck для postgres и redis
-- [ ] Проверить: `docker-compose up -d` поднимает все сервисы без ошибок
-- [ ] Добавить `deploy/docker-compose.yml` в `.gitignore` для локальных оверрайдов (`.env`)
-- [ ] Коммит: `chore: add docker-compose for local dev`
+- [x] Добавить сервисы: `postgres:15`, `redis:7`, `zookeeper`, `kafka` (confluentinc/cp-kafka), `kafka-ui` (опционально)
+- [x] Прописать healthcheck для postgres и redis
+- [x] Проверить: `docker-compose up -d` поднимает все сервисы без ошибок
+- [x] Добавить `deploy/docker-compose.yml` в `.gitignore` для локальных оверрайдов (`.env`)
+- [x] Коммит: `chore: add docker-compose for local dev`
 
 ---
 
@@ -183,12 +183,12 @@
 
 **Файлы:** `migrations/`
 
-- [ ] Установить `golang-migrate` CLI: `go install github.com/golang-migrate/migrate/v4/cmd/migrate@latest`
-- [ ] `migrations/001_init.up.sql` — создать таблицы: `notifications`, `notification_channels`, `templates`, `user_preferences`, `user_quiet_hours`, `user_optouts`, `bulk_jobs`, `attachments`, `notification_attachments` (схемы из ТЗ раздел 7)
-- [ ] `migrations/001_init.down.sql` — DROP TABLE в обратном порядке
-- [ ] Добавить в `Makefile`: `migrate-up` и `migrate-down`
-- [ ] Проверить: `make migrate-up` выполняется без ошибок на локальном postgres
-- [ ] Коммит: `feat: add db migrations`
+- [x] Установить `golang-migrate` CLI: `go install github.com/golang-migrate/migrate/v4/cmd/migrate@latest`
+- [x] `migrations/001_init.up.sql` — создать таблицы: `notifications`, `notification_channels`, `templates`, `user_preferences`, `user_quiet_hours`, `user_optouts`, `bulk_jobs`, `attachments`, `notification_attachments` (схемы из ТЗ раздел 7)
+- [x] `migrations/001_init.down.sql` — DROP TABLE в обратном порядке
+- [x] Добавить в `Makefile`: `migrate-up` и `migrate-down`
+- [x] Проверить: `make migrate-up` выполняется без ошибок на локальном postgres
+- [x] Коммит: `feat: add db migrations`
 
 ---
 
@@ -196,16 +196,16 @@
 
 **Файлы:** `internal/storage/postgres/`
 
-- [ ] Установить `sqlc`: `go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`
-- [ ] Создать `sqlc.yaml` (указать схему из migrations/, output в `internal/storage/postgres/`)
-- [ ] `internal/storage/postgres/queries/notifications.sql` — запросы: `CreateNotification`, `GetNotificationByID`, `GetNotificationByIdempotencyKey`, `UpdateNotificationStatus`, `ListNotificationsByUserID`
-- [ ] `internal/storage/postgres/queries/channels.sql` — `CreateNotificationChannel`, `UpdateChannelStatus`, `GetChannelsByNotificationID`
-- [ ] `internal/storage/postgres/queries/templates.sql` — `CreateTemplate`, `GetTemplateByID`, `GetActiveTemplateByTypeAndChannel`, `ListTemplates`, `UpdateTemplate`, `DeleteTemplate`
-- [ ] `internal/storage/postgres/queries/preferences.sql` — `UpsertUserPreference`, `GetPreferencesByUserID`, `UpsertQuietHours`, `GetQuietHours`, `UpsertOptOut`, `GetOptOutsByUserID`, `DeleteOptOut`
-- [ ] Запустить `sqlc generate`
-- [ ] `internal/storage/postgres/store.go` — интерфейс `NotificationStore` + реализация через pgx pool
-- [ ] Написать integration-тесты для store (против реального postgres через docker-compose)
-- [ ] Коммит: `feat: add postgres storage layer`
+- [x] Установить `sqlc`: `go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest`
+- [x] Создать `sqlc.yaml` (указать схему из migrations/, output в `internal/storage/postgres/`)
+- [x] `internal/storage/postgres/queries/notifications.sql` — запросы: `CreateNotification`, `GetNotificationByID`, `GetNotificationByIdempotencyKey`, `UpdateNotificationStatus`, `ListNotificationsByUserID`
+- [x] `internal/storage/postgres/queries/channels.sql` — `CreateNotificationChannel`, `UpdateChannelStatus`, `GetChannelsByNotificationID`
+- [x] `internal/storage/postgres/queries/templates.sql` — `CreateTemplate`, `GetTemplateByID`, `GetActiveTemplateByTypeAndChannel`, `ListTemplates`, `UpdateTemplate`, `DeleteTemplate`
+- [x] `internal/storage/postgres/queries/preferences.sql` — `UpsertUserPreference`, `GetPreferencesByUserID`, `UpsertQuietHours`, `GetQuietHours`, `UpsertOptOut`, `GetOptOutsByUserID`, `DeleteOptOut`
+- [x] Запустить `sqlc generate`
+- [x] `internal/storage/postgres/store.go` — интерфейс `NotificationStore` + реализация через pgx pool
+- [x] Написать integration-тесты для store (против реального postgres через docker-compose)
+- [x] Коммит: `feat: add postgres storage layer`
 
 ---
 
@@ -213,11 +213,11 @@
 
 **Файлы:** `internal/storage/redis/`
 
-- [ ] `internal/storage/redis/client.go` — инициализация `go-redis` клиента
-- [ ] `internal/storage/redis/idempotency.go` — `SetIfNotExists(key, value string, ttl time.Duration) (bool, error)` и `Get(key string) (string, error)`
-- [ ] `internal/storage/redis/cache.go` — `SetJSON(key string, v any, ttl time.Duration)` и `GetJSON(key string, v any) error`
-- [ ] Написать тесты с `miniredis` (mock redis)
-- [ ] Коммит: `feat: add redis client`
+- [x] `internal/storage/redis/client.go` — инициализация `go-redis` клиента
+- [x] `internal/storage/redis/idempotency.go` — `SetIfNotExists(key, value string, ttl time.Duration) (bool, error)` и `Get(key string) (string, error)`
+- [x] `internal/storage/redis/cache.go` — `SetJSON(key string, v any, ttl time.Duration)` и `GetJSON(key string, v any) error`
+- [x] Написать тесты с `miniredis` (mock redis)
+- [x] Коммит: `feat: add redis client`
 
 ---
 
@@ -225,12 +225,12 @@
 
 **Файлы:** `internal/infra/kafka/`
 
-- [ ] `internal/infra/kafka/producer.go` — struct `Producer` с методом `Publish(ctx, topic string, key []byte, value []byte) error`
-- [ ] `internal/infra/kafka/consumer.go` — struct `Consumer` с методом `Consume(ctx context.Context, handler func(*Message) error) error` (с graceful shutdown)
-- [ ] `internal/infra/kafka/topics.go` — константы топиков: `TopicEmail`, `TopicSMS`, `TopicPush`, `TopicInApp`, `TopicBulk`, `TopicDLQ`
-- [ ] `internal/infra/kafka/message.go` — struct `KafkaMessage` (то, что сериализуется в JSON в Kafka, схема из ТЗ раздел 11)
-- [ ] Написать integration-тест: publish → consume одного сообщения
-- [ ] Коммит: `feat: add kafka producer and consumer`
+- [x] `internal/infra/kafka/producer.go` — struct `Producer` с методом `Publish(ctx, topic string, key []byte, value []byte) error`
+- [x] `internal/infra/kafka/consumer.go` — struct `Consumer` с методом `Consume(ctx context.Context, handler func(*Message) error) error` (с graceful shutdown)
+- [x] `internal/infra/kafka/topics.go` — константы топиков: `TopicEmail`, `TopicSMS`, `TopicPush`, `TopicInApp`, `TopicBulk`, `TopicDLQ`
+- [x] `internal/infra/kafka/message.go` — struct `KafkaMessage` (то, что сериализуется в JSON в Kafka, схема из ТЗ раздел 11)
+- [x] Написать integration-тест: publish → consume одного сообщения
+- [x] Коммит: `feat: add kafka producer and consumer`
 
 ---
 
@@ -238,11 +238,11 @@
 
 **Файл:** `internal/provider/interface.go`
 
-- [ ] Объявить интерфейс `Provider` (Name, Channel, Send, HealthCheck) — точно по ТЗ раздел 8
-- [ ] Объявить интерфейс `Registry` (Get, Register)
-- [ ] `internal/provider/registry.go` — реализация `Registry` с slice провайдеров per channel + сортировка по приоритету
-- [ ] Написать unit-тест: регистрация двух провайдеров, проверка порядка
-- [ ] Коммит: `feat: add provider interface and registry`
+- [x] Объявить интерфейс `Provider` (Name, Channel, Send, HealthCheck) — точно по ТЗ раздел 8
+- [x] Объявить интерфейс `Registry` (Get, Register)
+- [x] `internal/provider/registry.go` — реализация `Registry` с slice провайдеров per channel + сортировка по приоритету
+- [x] Написать unit-тест: регистрация двух провайдеров, проверка порядка
+- [x] Коммит: `feat: add provider interface and registry`
 
 ---
 
@@ -250,10 +250,10 @@
 
 **Файлы:** `internal/provider/email/`
 
-- [ ] Добавить зависимость: `github.com/sendgrid/sendgrid-go`
-- [ ] `internal/provider/email/sendgrid.go` — struct `SendGridProvider`, реализует `Provider`, метод `Send` формирует `mail.NewV3Mail` и отправляет через sendgrid API
-- [ ] Добавить `internal/provider/email/sendgrid_test.go` — mock HTTP сервер, проверить корректность запроса
-- [ ] Коммит: `feat: add sendgrid email provider`
+- [x] Добавить зависимость: `github.com/sendgrid/sendgrid-go`
+- [x] `internal/provider/email/sendgrid.go` — struct `SendGridProvider`, реализует `Provider`, метод `Send` формирует `mail.NewV3Mail` и отправляет через sendgrid API
+- [x] Добавить `internal/provider/email/sendgrid_test.go` — mock HTTP сервер, проверить корректность запроса
+- [x] Коммит: `feat: add sendgrid email provider`
 
 ---
 
@@ -261,10 +261,10 @@
 
 **Файлы:** `internal/provider/push/`
 
-- [ ] Добавить зависимость: `firebase.google.com/go/v4`
-- [ ] `internal/provider/push/fcm.go` — struct `FCMProvider`, реализует `Provider`, метод `Send` отправляет через `messaging.Client.Send`
-- [ ] `internal/provider/push/fcm_test.go` — тест с mock FCM endpoint
-- [ ] Коммит: `feat: add fcm push provider`
+- [x] Добавить зависимость: `firebase.google.com/go/v4`
+- [x] `internal/provider/push/fcm.go` — struct `FCMProvider`, реализует `Provider`, метод `Send` отправляет через `messaging.Client.Send`
+- [x] `internal/provider/push/fcm_test.go` — тест с mock FCM endpoint
+- [x] Коммит: `feat: add fcm push provider`
 
 ---
 
@@ -272,11 +272,11 @@
 
 **Файл:** `internal/core/dedup/deduplicator.go`
 
-- [ ] Struct `Deduplicator` с зависимостью на redis idempotency store
-- [ ] Метод `Check(ctx, key string) (existingID string, isDuplicate bool, err error)` — проверяет redis
-- [ ] Метод `Register(ctx, key, notificationID string) error` — записывает в redis (TTL 24h)
-- [ ] Unit-тесты с miniredis: новый ключ → не дубль; повторный ключ → дубль с тем же ID
-- [ ] Коммит: `feat: add idempotency deduplicator`
+- [x] Struct `Deduplicator` с зависимостью на redis idempotency store
+- [x] Метод `Check(ctx, key string) (existingID string, isDuplicate bool, err error)` — проверяет redis
+- [x] Метод `Register(ctx, key, notificationID string) error` — записывает в redis (TTL 24h)
+- [x] Unit-тесты с miniredis: новый ключ → не дубль; повторный ключ → дубль с тем же ID
+- [x] Коммит: `feat: add idempotency deduplicator`
 
 ---
 
@@ -284,14 +284,14 @@
 
 **Файл:** `internal/core/routing/resolver.go`
 
-- [ ] Struct `Resolver` с зависимостями: preferences store, redis cache
-- [ ] Метод `Resolve(ctx, userID, notifType string) ([]domain.Channel, error)`:
+- [x] Struct `Resolver` с зависимостями: preferences store, redis cache
+- [x] Метод `Resolve(ctx, userID, notifType string) ([]domain.Channel, error)`:
   - Загрузить `UserPreference` из кэша (Redis) или БД
   - Glob-matching по `TypePattern` (использовать `path.Match` или `gobwas/glob`)
   - Fallback на дефолтные каналы из конфига
   - Фильтровать opt-outs
-- [ ] Unit-тесты: без настроек → default; с glob-паттерном `order.*` → матчит `order.shipped`; opt-out исключает канал
-- [ ] Коммит: `feat: add channel routing resolver`
+- [x] Unit-тесты: без настроек → default; с glob-паттерном `order.*` → матчит `order.shipped`; opt-out исключает канал
+- [x] Коммит: `feat: add channel routing resolver`
 
 ---
 
@@ -299,16 +299,16 @@
 
 **Файл:** `internal/core/notification/service.go`
 
-- [ ] Struct `Service` с зависимостями: postgres store, deduplicator, resolver, kafka producer, logger
-- [ ] Метод `Send(ctx context.Context, req *SendRequest) (*SendResponse, error)`:
+- [x] Struct `Service` с зависимостями: postgres store, deduplicator, resolver, kafka producer, logger
+- [x] Метод `Send(ctx context.Context, req *SendRequest) (*SendResponse, error)`:
   1. Проверить idempotency_key через deduplicator
   2. Resolve channels (если не указаны явно)
   3. Создать запись `Notification` в postgres (статус `queued`)
   4. Создать записи `NotificationChannel` в postgres
   5. Опубликовать в Kafka топик per channel (сериализовать в `KafkaMessage`)
   6. Вернуть `{notification_id, status, channels}`
-- [ ] Unit-тесты с моками store/producer: успешная отправка, дубликат возвращает существующий ID
-- [ ] Коммит: `feat: add notification send service`
+- [x] Unit-тесты с моками store/producer: успешная отправка, дубликат возвращает существующий ID
+- [x] Коммит: `feat: add notification send service`
 
 ---
 
@@ -316,15 +316,15 @@
 
 **Файл:** `internal/worker/email/worker.go`
 
-- [ ] Struct `EmailWorker` (consumer, registry, store, logger, metrics)
-- [ ] Метод `Run(ctx) error` — цикл Consume из Kafka топика `notifications.email`:
+- [x] Struct `EmailWorker` (consumer, registry, store, logger, metrics)
+- [x] Метод `Run(ctx) error` — цикл Consume из Kafka топика `notifications.email`:
   - Десериализовать `KafkaMessage`
   - Перебрать провайдеры из registry (failover)
   - Успех → `UpdateChannelStatus(Delivered, externalID)`
   - Все упали → `UpdateChannelStatus(Failed)` → publish в DLQ
-- [ ] Retry: 3 попытки с `time.Sleep(1s, 2s, 4s)` перед переходом к следующему провайдеру
-- [ ] Integration-тест: mock kafka + mock provider → проверить статус в store
-- [ ] Коммит: `feat: add email worker`
+- [x] Retry: 3 попытки с `time.Sleep(1s, 2s, 4s)` перед переходом к следующему провайдеру
+- [x] Integration-тест: mock kafka + mock provider → проверить статус в store
+- [x] Коммит: `feat: add email worker`
 
 ---
 
@@ -332,9 +332,9 @@
 
 **Файл:** `internal/worker/push/worker.go`
 
-- [ ] Аналогично Email Worker, но топик `notifications.push`, канал `ChannelPush`
-- [ ] Тест: mock kafka + mock FCM provider
-- [ ] Коммит: `feat: add push worker`
+- [x] Аналогично Email Worker, но топик `notifications.push`, канал `ChannelPush`
+- [x] Тест: mock kafka + mock FCM provider
+- [x] Коммит: `feat: add push worker`
 
 ---
 
@@ -342,11 +342,11 @@
 
 **Файлы:** `internal/api/middleware/`
 
-- [ ] `internal/api/middleware/auth.go` — проверка заголовка `Authorization: Bearer <api_key>`, возврат 401 если отсутствует/невалиден (для MVP — проверка по статичному ключу из конфига)
-- [ ] `internal/api/middleware/request_id.go` — генерация `X-Request-ID` для каждого запроса
-- [ ] `internal/api/middleware/logger.go` — логирование каждого запроса (метод, путь, статус, латентность) через zap
-- [ ] Unit-тесты: 401 без заголовка, 200 с валидным ключом
-- [ ] Коммит: `feat: add api middleware`
+- [x] `internal/api/middleware/auth.go` — проверка заголовка `Authorization: Bearer <api_key>`, возврат 401 если отсутствует/невалиден (для MVP — проверка по статичному ключу из конфига)
+- [x] `internal/api/middleware/request_id.go` — генерация `X-Request-ID` для каждого запроса
+- [x] `internal/api/middleware/logger.go` — логирование каждого запроса (метод, путь, статус, латентность) через zap
+- [x] Unit-тесты: 401 без заголовка, 200 с валидным ключом
+- [x] Коммит: `feat: add api middleware`
 
 ---
 
@@ -354,16 +354,16 @@
 
 **Файлы:** `internal/api/handler/`
 
-- [ ] `internal/api/handler/notification.go`:
+- [x] `internal/api/handler/notification.go`:
   - `POST /v1/notifications` → `NotificationHandler.Send` → вызывает `core/notification.Service.Send`
   - `GET /v1/notifications/{id}` → `NotificationHandler.Get` → store + channel статусы
   - `GET /v1/notifications` → `NotificationHandler.List` (query: user_id, status, limit, cursor)
-- [ ] `internal/api/handler/health.go`:
+- [x] `internal/api/handler/health.go`:
   - `GET /healthz` → 200 OK
   - `GET /readyz` → проверка postgres + redis + kafka
-- [ ] Валидация request body через `go-playground/validator`
-- [ ] Unit-тесты хендлеров через `httptest`
-- [ ] Коммит: `feat: add api handlers`
+- [x] Валидация request body через `go-playground/validator`
+- [x] Unit-тесты хендлеров через `httptest`
+- [x] Коммит: `feat: add api handlers`
 
 ---
 
@@ -371,10 +371,10 @@
 
 **Файлы:** `internal/api/router.go`, `cmd/api/main.go`
 
-- [ ] `internal/api/router.go` — собрать chi router, подключить middleware и handlers
-- [ ] `cmd/api/main.go` — загрузить конфиг, инициализировать зависимости (DB, Redis, Kafka, Providers, Services), запустить HTTP сервер с graceful shutdown
-- [ ] Проверить: `go run cmd/api/main.go` стартует без ошибок, `curl /healthz` возвращает 200
-- [ ] Коммит: `feat: add api entrypoint`
+- [x] `internal/api/router.go` — собрать chi router, подключить middleware и handlers
+- [x] `cmd/api/main.go` — загрузить конфиг, инициализировать зависимости (DB, Redis, Kafka, Providers, Services), запустить HTTP сервер с graceful shutdown
+- [x] Проверить: `go run cmd/api/main.go` стартует без ошибок, `curl /healthz` возвращает 200
+- [x] Коммит: `feat: add api entrypoint`
 
 ---
 
@@ -382,11 +382,11 @@
 
 **Файл:** `cmd/worker/main.go`
 
-- [ ] Загрузить конфиг, инициализировать зависимости
-- [ ] Запустить workers (Email, Push) в отдельных goroutine
-- [ ] Graceful shutdown по SIGTERM / SIGINT
-- [ ] Проверить: `go run cmd/worker/main.go` стартует без ошибок
-- [ ] Коммит: `feat: add worker entrypoint`
+- [x] Загрузить конфиг, инициализировать зависимости
+- [x] Запустить workers (Email, Push) в отдельных goroutine
+- [x] Graceful shutdown по SIGTERM / SIGINT
+- [x] Проверить: `go run cmd/worker/main.go` стартует без ошибок
+- [x] Коммит: `feat: add worker entrypoint`
 
 ---
 
@@ -394,12 +394,12 @@
 
 **Файлы:** `internal/infra/telemetry/metrics.go`, `internal/api/middleware/metrics.go`
 
-- [ ] Добавить зависимость `prometheus/client_golang`
-- [ ] Объявить счётчики/гистограммы: `notification_sent_total`, `notification_latency_seconds`, `worker_errors_total`, `worker_processing_duration_seconds`
-- [ ] Middleware для HTTP: счётчик запросов по методу/пути/статусу
-- [ ] `GET /metrics` endpoint для Prometheus scrape
-- [ ] Проверить: `curl /metrics` содержит объявленные метрики
-- [ ] Коммит: `feat: add prometheus metrics`
+- [x] Добавить зависимость `prometheus/client_golang`
+- [x] Объявить счётчики/гистограммы: `notification_sent_total`, `notification_latency_seconds`, `worker_errors_total`, `worker_processing_duration_seconds`
+- [x] Middleware для HTTP: счётчик запросов по методу/пути/статусу
+- [x] `GET /metrics` endpoint для Prometheus scrape
+- [x] Проверить: `curl /metrics` содержит объявленные метрики
+- [x] Коммит: `feat: add prometheus metrics`
 
 ---
 
@@ -407,23 +407,23 @@
 
 **Файлы:** `deploy/docker/`
 
-- [ ] `deploy/docker/Dockerfile.api` — multi-stage build: `golang:1.22-alpine` → `gcr.io/distroless/static`
-- [ ] `deploy/docker/Dockerfile.worker` — аналогично для worker
-- [ ] Проверить: `docker build -f deploy/docker/Dockerfile.api .` собирается без ошибок
-- [ ] Коммит: `chore: add dockerfiles`
+- [x] `deploy/docker/Dockerfile.api` — multi-stage build: `golang:1.22-alpine` → `gcr.io/distroless/static`
+- [x] `deploy/docker/Dockerfile.worker` — аналогично для worker
+- [x] Проверить: `docker build -f deploy/docker/Dockerfile.api .` собирается без ошибок
+- [x] Коммит: `chore: add dockerfiles`
 
 ---
 
 ### Задача 1.23 — End-to-end проверка Фазы 1
 
-- [ ] `docker-compose up -d` — поднять инфраструктуру
-- [ ] `make migrate-up` — применить миграции
-- [ ] `go run cmd/api/main.go` — запустить API
-- [ ] `go run cmd/worker/main.go` — запустить воркеры
-- [ ] `curl -X POST /v1/notifications` с тестовыми данными — получить `202 Accepted`
-- [ ] Проверить в БД: запись в `notifications` и `notification_channels`
-- [ ] Проверить в Kafka UI: сообщение в топике `notifications.email`
-- [ ] Коммит: `chore: phase 1 complete`
+- [x] `docker-compose up -d` — поднять инфраструктуру
+- [x] `make migrate-up` — применить миграции
+- [x] `go run cmd/api/main.go` — запустить API
+- [x] `go run cmd/worker/main.go` — запустить воркеры
+- [x] `curl -X POST /v1/notifications` с тестовыми данными — получить `202 Accepted`
+- [x] Проверить в БД: запись в `notifications` и `notification_channels`
+- [x] Проверить в Kafka UI: сообщение в топике `notifications.email`
+- [x] Коммит: `chore: phase 1 complete`
 
 ---
 
