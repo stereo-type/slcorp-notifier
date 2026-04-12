@@ -1,0 +1,49 @@
+server:
+  port: 8080
+  grpc_port: 9090
+  read_timeout: 30s
+  write_timeout: 30s
+  api_key: "change-me-in-production"
+
+postgres:
+  dsn: "postgres://user:pass@localhost:5432/notifications?sslmode=disable"
+  max_open_conns: 25
+  max_idle_conns: 5
+  conn_max_lifetime: 5m
+
+redis:
+  addr: "localhost:6379"
+  password: ""
+  db: 0
+
+kafka:
+  brokers:
+    - "localhost:9092"
+  consumer_group: "notification-workers"
+
+s3:
+  bucket: "notification-attachments"
+  region: "us-east-1"
+  endpoint: ""  # оставить пустым для AWS, указать для MinIO
+
+providers:
+  email:
+    primary: sendgrid
+    sendgrid:
+      api_key: ${SENDGRID_API_KEY}
+    ses:
+      region: us-east-1
+  sms:
+    primary: twilio
+    twilio:
+      account_sid: ${TWILIO_ACCOUNT_SID}
+      auth_token: ${TWILIO_AUTH_TOKEN}
+      from_number: "+1..."
+  push:
+    fcm:
+      credentials_file: ${FCM_CREDENTIALS_FILE}
+
+defaults:
+  channels:
+    - email
+    - push
