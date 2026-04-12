@@ -1,0 +1,88 @@
+package config
+
+import "time"
+
+type Config struct {
+	Server    ServerConfig
+	Postgres  PostgresConfig
+	Redis     RedisConfig
+	Kafka     KafkaConfig
+	S3        S3Config
+	Providers ProvidersConfig
+	Defaults  DefaultsConfig
+}
+
+type ServerConfig struct {
+	Port         int           `mapstructure:"port"`
+	GRPCPort     int           `mapstructure:"grpc_port"`
+	ReadTimeout  time.Duration `mapstructure:"read_timeout"`
+	WriteTimeout time.Duration `mapstructure:"write_timeout"`
+	APIKey       string        `mapstructure:"api_key"`
+}
+
+type PostgresConfig struct {
+	DSN             string        `mapstructure:"dsn"`
+	MaxOpenConns    int           `mapstructure:"max_open_conns"`
+	MaxIdleConns    int           `mapstructure:"max_idle_conns"`
+	ConnMaxLifetime time.Duration `mapstructure:"conn_max_lifetime"`
+}
+
+type RedisConfig struct {
+	Addr     string `mapstructure:"addr"`
+	Password string `mapstructure:"password"`
+	DB       int    `mapstructure:"db"`
+}
+
+type KafkaConfig struct {
+	Brokers       []string `mapstructure:"brokers"`
+	ConsumerGroup string   `mapstructure:"consumer_group"`
+}
+
+type S3Config struct {
+	Bucket   string `mapstructure:"bucket"`
+	Region   string `mapstructure:"region"`
+	Endpoint string `mapstructure:"endpoint"`
+}
+
+type ProvidersConfig struct {
+	Email EmailProvidersConfig `mapstructure:"email"`
+	SMS   SMSProvidersConfig   `mapstructure:"sms"`
+	Push  PushProvidersConfig  `mapstructure:"push"`
+}
+
+type EmailProvidersConfig struct {
+	Primary  string        `mapstructure:"primary"`
+	SendGrid SendGridConfig `mapstructure:"sendgrid"`
+	SES      SESConfig      `mapstructure:"ses"`
+}
+
+type SendGridConfig struct {
+	APIKey string `mapstructure:"api_key"`
+}
+
+type SESConfig struct {
+	Region string `mapstructure:"region"`
+}
+
+type SMSProvidersConfig struct {
+	Primary string       `mapstructure:"primary"`
+	Twilio  TwilioConfig `mapstructure:"twilio"`
+}
+
+type TwilioConfig struct {
+	AccountSID string `mapstructure:"account_sid"`
+	AuthToken  string `mapstructure:"auth_token"`
+	FromNumber string `mapstructure:"from_number"`
+}
+
+type PushProvidersConfig struct {
+	FCM FCMConfig `mapstructure:"fcm"`
+}
+
+type FCMConfig struct {
+	CredentialsFile string `mapstructure:"credentials_file"`
+}
+
+type DefaultsConfig struct {
+	Channels []string `mapstructure:"channels"`
+}
