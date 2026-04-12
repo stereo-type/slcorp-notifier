@@ -1,0 +1,140 @@
+package push
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"go.uber.org/zap"
+	"notification-service/internal/domain"
+	kafkamsg "notification-service/internal/infra/kafka"
+	"notification-service/internal/provider"
+	"notification-service/internal/storage/postgres"
+)
+
+// KafkaConsumer читает сообщения из Kafka.
+type KafkaConsumer interface {
+	Consume(ctx context.Context, handler kafkamsg.HandlerFunc) error
+}
+
+// KafkaProducer публикует в DLQ.
+type KafkaProducer interface {
+	Publish(ctx context.Context, topic string, key, value []byte) error
+}
+
+// PushWorker читает из notifications.push и отправляет через FCM/APNs.
+type PushWorker struct {
+	consumer KafkaConsumer
+	registry *provider.Registry
+	store    postgres.NotificationStore
+	producer KafkaProducer
+	logger   *zap.Logger
+}
+
+// New создаёт PushWorker.
+func New(
+	consumer KafkaConsumer,
+	registry *provider.Registry,
+	store postgres.NotificationStore,
+	producer KafkaProducer,
+	logger *zap.Logger,
+) *PushWorker {
+	return &PushWorker{
+		consumer: consumer,
+		registry: registry,
+		store:    store,
+		producer: producer,
+		logger:   logger,
+	}
+}
+
+// Run запускает цикл обработки сообщений.
+func (w *PushWorker) Run(ctx context.Context) error {
+	w.logger.Info("push worker started")
+	return w.consumer.Consume(ctx, w.handle)
+}
+
+func (w *PushWorker) handle(ctx context.Context, msg kafkamsg.ConsumedMessage) error {
+	var km kafkamsg.Message
+	if err := json.Unmarshal(msg.Value, &km); err != nil {
+		w.logger.Error("unmarshal kafka message", zap.Error(err))
+		return nil
+	}
+
+	domainMsg := kafkaToDomain(&km)
+	providers := w.registry.Get(domain.ChannelPush)
+
+	channelID, err := uuid.Parse(km.NotificationID)
+	if err != nil {
+		w.logger.Error("parse notification_id", zap.Error(err))
+		return nil
+	}
+
+	var lastErr error
+	for _, p := range providers {
+		extID, err := w.sendWithRetry(ctx, p, domainMsg, km.Metadata.MaxAttempts)
+		if err != nil {
+			w.logger.Warn("provider failed", zap.String("provider", p.Name()), zap.Error(err))
+			lastErr = err
+			continue
+		}
+
+		_ = w.store.UpdateChannelStatus(ctx, channelID, domain.StatusDelivered, p.Name(), extID, "")
+		w.logger.Info("push delivered",
+			zap.String("notification_id", km.NotificationID),
+			zap.String("provider", p.Name()),
+		)
+		return nil
+	}
+
+	_ = w.store.UpdateChannelStatus(ctx, channelID, domain.StatusFailed, "", "", fmt.Sprintf("%v", lastErr))
+	_ = w.producer.Publish(ctx, kafkamsg.TopicDLQ, []byte(km.UserID), msg.Value)
+	w.logger.Error("all push providers failed", zap.String("notification_id", km.NotificationID), zap.Error(lastErr))
+	return lastErr
+}
+
+func (w *PushWorker) sendWithRetry(ctx context.Context, p provider.Provider, msg *domain.Message, maxAttempts int) (string, error) {
+	if maxAttempts <= 0 {
+		maxAttempts = 3
+	}
+	backoff := time.Second
+	var lastErr error
+	for i := 0; i < maxAttempts; i++ {
+		extID, err := p.Send(ctx, msg)
+		if err == nil {
+			return extID, nil
+		}
+		lastErr = err
+		if i < maxAttempts-1 {
+			select {
+			case <-ctx.Done():
+				return "", ctx.Err()
+			case <-time.After(backoff):
+			}
+			backoff *= 2
+		}
+	}
+	return "", lastErr
+}
+
+func kafkaToDomain(km *kafkamsg.Message) *domain.Message {
+	notifID, _ := uuid.Parse(km.NotificationID)
+	return &domain.Message{
+		NotificationID: notifID,
+		UserID:         km.UserID,
+		Channel:        domain.Channel(km.Channel),
+		Priority:       domain.Priority(km.Priority),
+		To:             km.To,
+		Subject:        km.Subject,
+		BodyHTML:       km.BodyHTML,
+		BodyText:       km.BodyText,
+		Metadata: domain.MessageMetadata{
+			Type:        km.Metadata.Type,
+			TemplateID:  km.Metadata.TemplateID,
+			Attempt:     km.Metadata.Attempt,
+			MaxAttempts: km.Metadata.MaxAttempts,
+		},
+	}
+}
