@@ -4,12 +4,17 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/joho/godotenv"
 	"github.com/spf13/viper"
 )
 
-// Load читает конфиг из файла config/config.yaml (если есть) и env-переменных.
-// Env-переменные перекрывают файл. Префикс: APP_ (например APP_SERVER_PORT=8080).
+// Load читает конфиг из .env (если есть), затем config/config.yaml, затем env-переменных.
+// Приоритет (от высшего к низшему): env → config.yaml → .env → дефолты.
+// Префикс для env-переменных: APP_ (например APP_SERVER_PORT=9080).
 func Load() (*Config, error) {
+	// Загружаем .env если есть — не перезаписывает уже заданные env-переменные
+	_ = godotenv.Load()
+
 	v := viper.New()
 
 	// Значения по умолчанию
