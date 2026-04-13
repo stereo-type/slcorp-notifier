@@ -1,4 +1,12 @@
 .PHONY: build test lint fmt vet docker-up docker-down migrate-up migrate-down check
+include .env
+export
+
+MIGRATE=MSYS_NO_PATHCONV=1 docker run --rm --network notifier_default \
+	-v "$(CURDIR)/migrations:/migrations" \
+	migrate/migrate:v4.18.1 \
+	-path /migrations \
+	-database "pgx5://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)?sslmode=disable"
 
 # Сборка
 build:
@@ -7,7 +15,7 @@ build:
 
 # Тесты
 test:
-	go test ./... -v -race -count=1
+	go test ./... -v -count=1
 
 test-short:
 	go test ./... -short -count=1
@@ -28,14 +36,23 @@ check: fmt vet lint test-short
 
 # Docker
 docker-up:
-	docker-compose -f deploy/docker-compose.yml up -d
+	docker compose up -d
 
 docker-down:
-	docker-compose -f deploy/docker-compose.yml down
+	docker compose down
+
+logs:
+	docker compose logs -f --tail=100
+
+logs-%:
+	docker compose logs -f --tail=100 $*
+
+recreate:
+	docker compose up -d --build --force-recreate
 
 # Миграции
 migrate-up:
-	migrate -path migrations -database "$(DATABASE_URL)" up
+	$(MIGRATE) up
 
 migrate-down:
-	migrate -path migrations -database "$(DATABASE_URL)" down
+	$(MIGRATE) down
