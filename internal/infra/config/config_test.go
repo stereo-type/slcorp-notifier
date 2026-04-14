@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"notification-service/internal/infra/config"
+	"notifier/internal/infra/config"
 )
 
 func TestLoadDefaults(t *testing.T) {

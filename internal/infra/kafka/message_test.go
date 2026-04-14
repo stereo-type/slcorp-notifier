@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"notification-service/internal/infra/kafka"
+	"notifier/internal/infra/kafka"
 )
 
 func TestMessageSerialization(t *testing.T) {

@@ -1,0 +1,24 @@
+# air config для API сервера
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/api ./cmd/api"
+  bin = "./tmp/api"
+  include_ext = ["go"]
+  exclude_dir = ["tmp", "bin", "deploy", "migrations"]
+  delay = 500  # ms после изменения файла перед rebuild
+  kill_delay = "200ms"
+  send_interrupt = true
+
+[log]
+  time = false
+
+[color]
+  build = "yellow"
+  runner = "green"
+  watcher = "cyan"
+  app = ""
+
+[misc]
+  clean_on_exit = true

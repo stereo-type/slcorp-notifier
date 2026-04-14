@@ -4,7 +4,7 @@ import (
 	"sort"
 	"sync"
 
-	"notification-service/internal/domain"
+	"notifier/internal/domain"
 )
 
 // entry хранит провайдера с его приоритетом.

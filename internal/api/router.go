@@ -7,14 +7,19 @@ import (
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
-	"notification-service/internal/api/handler"
-	"notification-service/internal/api/middleware"
+
+	httpSwagger "github.com/swaggo/http-swagger"
+
+	"notifier/internal/api/handler"
+	"notifier/internal/api/middleware"
+	"notifier/internal/infra/telemetry"
 )
 
 // NewRouter собирает chi router со всеми маршрутами и middleware.
 func NewRouter(
 	apiKey string,
 	logger *zap.Logger,
+	metrics *telemetry.Metrics,
 	notifHandler *handler.NotificationHandler,
 	healthHandler *handler.HealthHandler,
 ) http.Handler {
@@ -24,6 +29,7 @@ func NewRouter(
 	r.Use(chimiddleware.Recoverer)
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Logger(logger))
+	r.Use(middleware.Metrics(metrics))
 
 	// Health endpoints — без авторизации
 	r.Get("/healthz", healthHandler.Healthz)
@@ -31,6 +37,19 @@ func NewRouter(
 
 	// Metrics endpoint — без авторизации
 	r.Handle("/metrics", promhttp.Handler())
+
+	// Swagger UI — без авторизации
+	r.Get("/api/doc/*", httpSwagger.Handler(
+		httpSwagger.URL("http://localhost:8087/docs/swagger.json"), // путь к spec
+		httpSwagger.DeepLinking(true),
+		httpSwagger.DocExpansion("none"),
+		httpSwagger.DomID("swagger-ui"),
+	))
+
+	// Docs spec — без авторизации
+	r.Get("/docs/*", func(w http.ResponseWriter, r *http.Request) {
+		http.StripPrefix("/docs/", http.FileServer(http.Dir("./docs"))).ServeHTTP(w, r)
+	})
 
 	// API v1 — с авторизацией
 	r.Group(func(r chi.Router) {

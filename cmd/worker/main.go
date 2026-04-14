@@ -8,14 +8,15 @@ import (
 	"syscall"
 
 	"go.uber.org/zap"
-	"notification-service/internal/infra/config"
-	"notification-service/internal/infra/kafka"
-	"notification-service/internal/provider"
-	emailprovider "notification-service/internal/provider/email"
-	pushprovider "notification-service/internal/provider/push"
-	pgstore "notification-service/internal/storage/postgres"
-	emailworker "notification-service/internal/worker/email"
-	pushworker "notification-service/internal/worker/push"
+
+	"notifier/internal/infra/config"
+	"notifier/internal/infra/kafka"
+	"notifier/internal/provider"
+	emailprovider "notifier/internal/provider/email"
+	pushprovider "notifier/internal/provider/push"
+	pgstore "notifier/internal/storage/postgres"
+	emailworker "notifier/internal/worker/email"
+	pushworker "notifier/internal/worker/push"
 )
 
 func main() {

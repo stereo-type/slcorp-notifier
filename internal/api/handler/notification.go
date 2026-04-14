@@ -9,9 +9,11 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/go-playground/validator/v10"
 	"github.com/google/uuid"
-	"notification-service/internal/core/notification"
-	"notification-service/internal/domain"
-	"notification-service/internal/storage/postgres"
+
+	"notifier/internal/api/dto"
+	"notifier/internal/core/notification"
+	"notifier/internal/domain"
+	"notifier/internal/storage/postgres"
 )
 
 var validate = validator.New()
@@ -27,25 +29,22 @@ func NewNotificationHandler(service *notification.Service, store postgres.Notifi
 	return &NotificationHandler{service: service, store: store}
 }
 
-// sendRequest — тело запроса POST /v1/notifications.
-type sendRequest struct {
-	IdempotencyKey string         `json:"idempotency_key"`
-	UserID         string         `json:"user_id" validate:"required"`
-	Type           string         `json:"type" validate:"required"`
-	Priority       string         `json:"priority"`
-	Channels       []string       `json:"channels"`
-	TemplateID     *string        `json:"template_id"`
-	Data           map[string]any `json:"data"`
-	ScheduledAt    *time.Time     `json:"schedule_at"`
-	To             string         `json:"to"`
-	Subject        string         `json:"subject"`
-	BodyHTML       string         `json:"body_html"`
-	BodyText       string         `json:"body_text"`
-}
-
 // Send обрабатывает POST /v1/notifications.
+// Send godoc
+// @Summary Отправить уведомление
+// @Description Создаёт уведомление, проверяет дедупликацию, маршрутизирует каналы и публикует в Kafka.
+// @Tags notifications
+// @Accept json
+// @Produce json
+// @Param request body dto.SendRequest true "Данные уведомления"
+// @Success 202 {object} dto.SendResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 401 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
+// @Router /v1/notifications [post]
 func (h *NotificationHandler) Send(w http.ResponseWriter, r *http.Request) {
-	var req sendRequest
+	var req dto.SendRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid request body")
 		return
@@ -93,15 +92,32 @@ func (h *NotificationHandler) Send(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusAccepted, map[string]any{
-		"notification_id": resp.NotificationID,
-		"status":          string(resp.Status),
-		"channels":        resp.Channels,
-		"created_at":      time.Now().UTC(),
+	channelsStr := make([]string, len(resp.Channels))
+	for i, ch := range resp.Channels {
+		channelsStr[i] = string(ch)
+	}
+
+	writeJSON(w, http.StatusAccepted, dto.SendResponse{
+		NotificationID: resp.NotificationID,
+		Status:         string(resp.Status),
+		Channels:       channelsStr,
+		CreatedAt:      time.Now().UTC(),
 	})
 }
 
 // Get обрабатывает GET /v1/notifications/{id}.
+// Get godoc
+// @Summary Получить уведомление по ID
+// @Description Возвращает детали уведомления и статус каналов.
+// @Tags notifications
+// @Produce json
+// @Param id path string true "UUID уведомления"
+// @Success 200 {object} dto.GetResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 404 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
+// @Router /v1/notifications/{id} [get]
 func (h *NotificationHandler) Get(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
 	id, err := uuid.Parse(idStr)
@@ -122,17 +138,31 @@ func (h *NotificationHandler) Get(w http.ResponseWriter, r *http.Request) {
 
 	channels, _ := h.store.GetChannelsByNotificationID(r.Context(), id)
 
-	writeJSON(w, http.StatusOK, map[string]any{
-		"notification_id": notif.ID,
-		"user_id":         notif.UserID,
-		"type":            notif.Type,
-		"status":          string(notif.Status),
-		"channels":        channels,
-		"created_at":      notif.CreatedAt,
+	writeJSON(w, http.StatusOK, dto.GetResponse{
+		NotificationID: notif.ID.String(),
+		UserID:         notif.UserID,
+		Type:           notif.Type,
+		Status:         string(notif.Status),
+		Channels:       channels,
+		CreatedAt:      notif.CreatedAt,
 	})
 }
 
 // List обрабатывает GET /v1/notifications?user_id=...&limit=...
+// List godoc
+// @Summary Список уведомлений пользователя
+// @Description Возвращает список уведомлений с пагинацией.
+// @Tags notifications
+// @Produce json
+// @Param user_id query string true "ID пользователя"
+// @Param status query string false "Фильтр по статусу (queued, delivered и т.д.)"
+// @Param limit query int false "Лимит (макс 100)" default(20)
+// @Param cursor query string false "Курсор для пагинации"
+// @Success 200 {object} dto.ListResponse
+// @Failure 400 {object} dto.ErrorResponse
+// @Failure 500 {object} dto.ErrorResponse
+// @Security ApiKeyAuth
+// @Router /v1/notifications [get]
 func (h *NotificationHandler) List(w http.ResponseWriter, r *http.Request) {
 	userID := r.URL.Query().Get("user_id")
 	if userID == "" {
@@ -153,18 +183,8 @@ func (h *NotificationHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
-		"notifications": notifs,
-		"count":         len(notifs),
+	writeJSON(w, http.StatusOK, dto.ListResponse{
+		Notifications: notifs,
+		Count:         len(notifs),
 	})
-}
-
-func writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(v)
-}
-
-func writeError(w http.ResponseWriter, status int, msg string) {
-	writeJSON(w, status, map[string]string{"error": msg})
 }

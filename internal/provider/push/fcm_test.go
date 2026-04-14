@@ -3,8 +3,8 @@ package push_test
 import (
 	"testing"
 
-	"notification-service/internal/domain"
-	"notification-service/internal/provider/push"
+	"notifier/internal/domain"
+	"notifier/internal/provider/push"
 )
 
 func TestFCMProvider_Name_And_Channel(t *testing.T) {

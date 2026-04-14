@@ -7,8 +7,9 @@ import (
 
 	"github.com/sendgrid/sendgrid-go"
 	"github.com/sendgrid/sendgrid-go/helpers/mail"
-	"notification-service/internal/domain"
-	"notification-service/internal/provider"
+
+	"notifier/internal/domain"
+	"notifier/internal/provider"
 )
 
 // Убеждаемся что SendGridProvider реализует интерфейс.

@@ -1,5 +1,18 @@
 package main
 
+// @title Notification Service API
+// @version 1.0
+// @description Сервис для отправки уведомлений (email, push, SMS, in-app). Поддерживает дедупликацию, маршрутизацию и асинхронную обработку.
+// @contact.name Support
+// @contact.email support@example.com
+// @license.name MIT
+// @host localhost:8087
+// @BasePath /
+// @securityDefinitions.apikey ApiKeyAuth
+// @in header
+// @name Authorization
+// @description Bearer token для авторизации (например, Bearer your-api-key)
+
 import (
 	"context"
 	"errors"
@@ -10,20 +23,28 @@ import (
 	"syscall"
 	"time"
 
+	goredis "github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
-	"notification-service/internal/api"
-	"notification-service/internal/api/handler"
-	"notification-service/internal/core/dedup"
-	"notification-service/internal/core/notification"
-	"notification-service/internal/core/routing"
-	"notification-service/internal/domain"
-	"notification-service/internal/infra/config"
-	"notification-service/internal/infra/kafka"
-	"notification-service/internal/provider"
-	emailprovider "notification-service/internal/provider/email"
-	pgstore "notification-service/internal/storage/postgres"
-	redisstore "notification-service/internal/storage/redis"
+
+	"notifier/internal/api"
+	"notifier/internal/api/handler"
+	"notifier/internal/core/dedup"
+	"notifier/internal/core/notification"
+	"notifier/internal/core/routing"
+	"notifier/internal/domain"
+	"notifier/internal/infra/config"
+	"notifier/internal/infra/kafka"
+	"notifier/internal/infra/telemetry"
+	"notifier/internal/provider"
+	emailprovider "notifier/internal/provider/email"
+	pgstore "notifier/internal/storage/postgres"
+	redisstore "notifier/internal/storage/redis"
 )
+
+// redisChecker адаптирует redis.Client к интерфейсу handler.Checker.
+type redisChecker struct{ c *goredis.Client }
+
+func (r *redisChecker) Ping(ctx context.Context) error { return r.c.Ping(ctx).Err() }
 
 // noopPrefsStore — заглушка для MVP
 type noopPrefsStore struct{}
@@ -52,6 +73,9 @@ func run() error {
 		return fmt.Errorf("init logger: %w", err)
 	}
 	defer logger.Sync() //nolint:errcheck
+
+	// Metrics
+	metrics := telemetry.NewMetrics()
 
 	// Config
 	cfg, err := config.Load()
@@ -115,10 +139,13 @@ func run() error {
 
 	// Handlers
 	notifHandler := handler.NewNotificationHandler(notifService, store)
-	healthHandler := handler.NewHealthHandler(nil) // без checkers в MVP
+	healthHandler := handler.NewHealthHandler(map[string]handler.Checker{
+		"postgres": pool,
+		"redis":    &redisChecker{redisClient},
+	})
 
 	// Router
-	router := api.NewRouter(cfg.Server.APIKey, logger, notifHandler, healthHandler)
+	router := api.NewRouter(cfg.Server.APIKey, logger, metrics, notifHandler, healthHandler)
 
 	// HTTP server
 	srv := &http.Server{

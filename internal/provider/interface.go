@@ -3,7 +3,7 @@ package provider
 import (
 	"context"
 
-	"notification-service/internal/domain"
+	"notifier/internal/domain"
 )
 
 // Provider — единый интерфейс для всех провайдеров уведомлений.

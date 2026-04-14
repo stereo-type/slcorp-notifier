@@ -30,57 +30,67 @@ type Metrics struct {
 func NewMetrics() *Metrics {
 	return &Metrics{
 		NotificationSentTotal: promauto.NewCounterVec(prometheus.CounterOpts{
-			Name: "notification_sent_total",
-			Help: "Total notifications sent by channel, type, priority and status",
+			Namespace: "notifier",
+			Name:      "notifications_sent_total",
+			Help:      "Total notifications sent by channel, type, priority and status",
 		}, []string{"channel", "type", "priority", "status"}),
 
 		NotificationLatency: promauto.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "notification_latency_seconds",
-			Help:    "Notification delivery latency by channel and provider",
-			Buckets: prometheus.DefBuckets,
+			Namespace: "notifier",
+			Name:      "notification_latency_seconds",
+			Help:      "Notification delivery latency by channel and provider",
+			Buckets:   prometheus.DefBuckets,
 		}, []string{"channel", "provider"}),
 
 		WorkerQueueLag: promauto.NewGaugeVec(prometheus.GaugeOpts{
-			Name: "worker_queue_lag",
-			Help: "Kafka consumer group lag by topic",
+			Namespace: "notifier",
+			Name:      "worker_queue_lag",
+			Help:      "Kafka consumer group lag by topic",
 		}, []string{"topic", "consumer_group"}),
 
 		WorkerProcessDuration: promauto.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "worker_processing_duration_seconds",
-			Help:    "Worker message processing duration",
-			Buckets: prometheus.DefBuckets,
+			Namespace: "notifier",
+			Name:      "worker_processing_duration_seconds",
+			Help:      "Worker message processing duration",
+			Buckets:   prometheus.DefBuckets,
 		}, []string{"worker_type"}),
 
 		WorkerErrorsTotal: promauto.NewCounterVec(prometheus.CounterOpts{
-			Name: "worker_errors_total",
-			Help: "Total worker errors by type, provider and error type",
+			Namespace: "notifier",
+			Name:      "worker_errors_total",
+			Help:      "Total worker errors by type, provider and error type",
 		}, []string{"worker_type", "provider", "error_type"}),
 
 		ProviderSendTotal: promauto.NewCounterVec(prometheus.CounterOpts{
-			Name: "provider_send_total",
-			Help: "Total provider send attempts by provider, channel and status",
+			Namespace: "notifier",
+			Name:      "provider_send_total",
+			Help:      "Total provider send attempts by provider, channel and status",
 		}, []string{"provider", "channel", "status"}),
 
 		ProviderLatency: promauto.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "provider_latency_seconds",
-			Help:    "Provider send latency",
-			Buckets: prometheus.DefBuckets,
+			Namespace: "notifier",
+			Name:      "provider_latency_seconds",
+			Help:      "Provider send latency",
+			Buckets:   prometheus.DefBuckets,
 		}, []string{"provider"}),
 
 		ProviderCBState: promauto.NewGaugeVec(prometheus.GaugeOpts{
-			Name: "provider_circuit_breaker_state",
-			Help: "Circuit breaker state: 0=closed, 1=open, 2=half-open",
+			Namespace: "notifier",
+			Name:      "provider_circuit_breaker_state",
+			Help:      "Circuit breaker state: 0=closed, 1=open, 2=half-open",
 		}, []string{"provider"}),
 
 		HTTPRequestsTotal: promauto.NewCounterVec(prometheus.CounterOpts{
-			Name: "http_requests_total",
-			Help: "Total HTTP requests by method, path and status",
+			Namespace: "notifier",
+			Name:      "http_requests_total",
+			Help:      "Total HTTP requests by method, path and status",
 		}, []string{"method", "path", "status"}),
 
 		HTTPRequestDuration: promauto.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "http_request_duration_seconds",
-			Help:    "HTTP request duration",
-			Buckets: prometheus.DefBuckets,
+			Namespace: "notifier",
+			Name:      "http_request_duration_seconds",
+			Help:      "HTTP request duration",
+			Buckets:   prometheus.DefBuckets,
 		}, []string{"method", "path"}),
 	}
 }

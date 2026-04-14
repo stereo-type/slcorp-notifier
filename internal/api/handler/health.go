@@ -4,6 +4,8 @@ import (
 	"context"
 	"net/http"
 	"time"
+
+	"notifier/internal/api/dto"
 )
 
 // Checker — интерфейс для проверки готовности зависимостей.
@@ -21,12 +23,26 @@ func NewHealthHandler(checkers map[string]Checker) *HealthHandler {
 	return &HealthHandler{checkers: checkers}
 }
 
-// Healthz всегда возвращает 200 — сервис жив.
-func (h *HealthHandler) Healthz(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+// Healthz godoc
+// @Summary Проверка живости сервиса
+// @Description Всегда возвращает 200 OK — сервис жив.
+// @Tags health
+// @Produce json
+// @Success 200 {object} dto.HealthResponse
+// @Router /healthz [get]
+func (h *HealthHandler) Healthz(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, dto.HealthResponse{Status: "ok"})
 }
 
 // Readyz проверяет зависимости и возвращает 200 если все доступны.
+// Readyz godoc
+// @Summary Проверка готовности зависимостей
+// @Description Проверяет Postgres и Redis. Возвращает 200 если все OK, иначе 503.
+// @Tags health
+// @Produce json
+// @Success 200 {object} dto.ReadyResponse
+// @Failure 503 {object} dto.ReadyResponse
+// @Router /readyz [get]
 func (h *HealthHandler) Readyz(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
 	defer cancel()
@@ -47,5 +63,5 @@ func (h *HealthHandler) Readyz(w http.ResponseWriter, r *http.Request) {
 	if !allOK {
 		status = http.StatusServiceUnavailable
 	}
-	writeJSON(w, status, map[string]any{"status": results})
+	writeJSON(w, status, dto.ReadyResponse{Status: results})
 }

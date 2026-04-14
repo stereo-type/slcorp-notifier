@@ -8,7 +8,7 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	goredis "github.com/redis/go-redis/v9"
 
-	redisstore "notification-service/internal/storage/redis"
+	redisstore "notifier/internal/storage/redis"
 )
 
 func newTestClient(t *testing.T) *goredis.Client {

@@ -8,7 +8,8 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"notification-service/internal/domain"
+
+	"notifier/internal/domain"
 )
 
 type pgNotificationStore struct {
@@ -125,9 +126,10 @@ func (s *pgNotificationStore) GetChannelsByNotificationID(ctx context.Context, n
 	for rows.Next() {
 		ch := &domain.NotificationChannel{}
 		var channel, status string
+		var provider, externalID, errorMessage *string
 		err := rows.Scan(
-			&ch.ID, &ch.NotificationID, &channel, &ch.Provider, &status,
-			&ch.ExternalID, &ch.ErrorMessage, &ch.Attempts,
+			&ch.ID, &ch.NotificationID, &channel, &provider, &status,
+			&externalID, &errorMessage, &ch.Attempts,
 			&ch.SentAt, &ch.DeliveredAt, &ch.OpenedAt,
 			&ch.CreatedAt, &ch.UpdatedAt,
 		)
@@ -136,6 +138,15 @@ func (s *pgNotificationStore) GetChannelsByNotificationID(ctx context.Context, n
 		}
 		ch.Channel = domain.Channel(channel)
 		ch.Status = domain.Status(status)
+		if provider != nil {
+			ch.Provider = *provider
+		}
+		if externalID != nil {
+			ch.ExternalID = *externalID
+		}
+		if errorMessage != nil {
+			ch.ErrorMessage = *errorMessage
+		}
 		result = append(result, ch)
 	}
 	return result, rows.Err()
@@ -159,6 +170,9 @@ func scanNotification(row scannable) (*domain.Notification, error) {
 		&n.CreatedAt, &n.UpdatedAt,
 	)
 	if err != nil {
+		if err == pgx.ErrNoRows {
+			return nil, nil
+		}
 		return nil, fmt.Errorf("scan notification: %w", err)
 	}
 	if idempotencyKey != nil {

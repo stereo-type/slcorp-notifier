@@ -12,9 +12,10 @@ import (
 	"github.com/go-chi/chi/v5"
 	"github.com/google/uuid"
 	"go.uber.org/zap"
-	"notification-service/internal/api/handler"
-	"notification-service/internal/core/notification"
-	"notification-service/internal/domain"
+
+	"notifier/internal/api/handler"
+	"notifier/internal/core/notification"
+	"notifier/internal/domain"
 )
 
 // --- mocks для store ---
@@ -55,8 +56,8 @@ func (m *mockStore) GetChannelsByNotificationID(_ context.Context, _ uuid.UUID) 
 
 type noop struct{}
 
-func (n *noop) Check(_ context.Context, _ string) (string, bool, error)          { return "", false, nil }
-func (n *noop) Register(_ context.Context, _, _ string) error                    { return nil }
+func (n *noop) Check(_ context.Context, _ string) (string, bool, error) { return "", false, nil }
+func (n *noop) Register(_ context.Context, _, _ string) error           { return nil }
 func (n *noop) Resolve(_ context.Context, _, _ string) ([]domain.Channel, error) {
 	return []domain.Channel{domain.ChannelEmail}, nil
 }

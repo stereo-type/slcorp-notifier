@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"notification-service/internal/domain"
-	"notification-service/internal/provider"
+	"notifier/internal/domain"
+	"notifier/internal/provider"
 )
 
 // mockProvider — тестовая заглушка провайдера.
@@ -14,10 +14,12 @@ type mockProvider struct {
 	channel domain.Channel
 }
 
-func (m *mockProvider) Name() string                                              { return m.name }
-func (m *mockProvider) Channel() domain.Channel                                   { return m.channel }
-func (m *mockProvider) Send(_ context.Context, _ *domain.Message) (string, error) { return "ext-id", nil }
-func (m *mockProvider) HealthCheck(_ context.Context) error                       { return nil }
+func (m *mockProvider) Name() string            { return m.name }
+func (m *mockProvider) Channel() domain.Channel { return m.channel }
+func (m *mockProvider) Send(_ context.Context, _ *domain.Message) (string, error) {
+	return "ext-id", nil
+}
+func (m *mockProvider) HealthCheck(_ context.Context) error { return nil }
 
 func TestRegistry_Register_And_Get_Order(t *testing.T) {
 	reg := provider.NewRegistry()

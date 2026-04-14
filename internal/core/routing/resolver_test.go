@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"notification-service/internal/core/routing"
-	"notification-service/internal/domain"
+	"notifier/internal/core/routing"
+	"notifier/internal/domain"
 )
 
 // --- mock store ---

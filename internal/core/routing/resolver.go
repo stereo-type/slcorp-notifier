@@ -7,7 +7,8 @@ import (
 	"time"
 
 	"github.com/gobwas/glob"
-	"notification-service/internal/domain"
+
+	"notifier/internal/domain"
 )
 
 // PreferencesStore загружает пользовательские настройки.

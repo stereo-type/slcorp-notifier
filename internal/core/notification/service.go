@@ -8,9 +8,10 @@ import (
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
-	kafkamsg "notification-service/internal/infra/kafka"
-	"notification-service/internal/domain"
-	"notification-service/internal/storage/postgres"
+
+	"notifier/internal/domain"
+	kafkamsg "notifier/internal/infra/kafka"
+	"notifier/internal/storage/postgres"
 )
 
 // Deduplicator проверяет и регистрирует ключи идемпотентности.
@@ -179,7 +180,7 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 	}, nil
 }
 
-func (s *Service) publishToKafka(ctx context.Context, notif *domain.Notification, channelID uuid.UUID, ch domain.Channel, req *SendRequest) error {
+func (s *Service) publishToKafka(ctx context.Context, notif *domain.Notification, _ uuid.UUID, ch domain.Channel, req *SendRequest) error {
 	topic := channelToTopic(ch)
 	if topic == "" {
 		return fmt.Errorf("unknown channel: %s", ch)

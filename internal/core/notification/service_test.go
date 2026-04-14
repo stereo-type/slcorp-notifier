@@ -7,8 +7,9 @@ import (
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
-	"notification-service/internal/core/notification"
-	"notification-service/internal/domain"
+
+	"notifier/internal/core/notification"
+	"notifier/internal/domain"
 )
 
 // --- mocks ---

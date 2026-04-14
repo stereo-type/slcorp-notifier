@@ -1,4 +1,4 @@
-.PHONY: build test lint fmt vet docker-up docker-down migrate-up migrate-down check
+.PHONY: build test lint fmt vet docker-up docker-down migrate-up migrate-down check dev-api dev-worker
 include .env
 export
 
@@ -7,6 +7,13 @@ MIGRATE=MSYS_NO_PATHCONV=1 docker run --rm --network notifier_default \
 	migrate/migrate:v4.18.1 \
 	-path /migrations \
 	-database "pgx5://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)?sslmode=disable"
+
+# Hot reload для разработки (требует: go install github.com/air-verse/air@latest)
+dev-api:
+	air -c .air.api.toml
+
+dev-worker:
+	air -c .air.worker.toml
 
 # Сборка
 build:

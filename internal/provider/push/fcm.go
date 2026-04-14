@@ -7,8 +7,9 @@ import (
 	firebase "firebase.google.com/go/v4"
 	"firebase.google.com/go/v4/messaging"
 	"google.golang.org/api/option"
-	"notification-service/internal/domain"
-	"notification-service/internal/provider"
+
+	"notifier/internal/domain"
+	"notifier/internal/provider"
 )
 
 // Убеждаемся что FCMProvider реализует интерфейс.
@@ -22,7 +23,7 @@ type FCMProvider struct {
 // NewFCMProvider создаёт провайдер из файла credentials.
 // credentialsFile — путь к JSON-файлу сервисного аккаунта Firebase.
 func NewFCMProvider(ctx context.Context, credentialsFile string) (*FCMProvider, error) {
-	app, err := firebase.NewApp(ctx, nil, option.WithCredentialsFile(credentialsFile))
+	app, err := firebase.NewApp(ctx, nil, option.WithCredentialsFile(credentialsFile)) //nolint:staticcheck
 	if err != nil {
 		return nil, fmt.Errorf("firebase init: %w", err)
 	}

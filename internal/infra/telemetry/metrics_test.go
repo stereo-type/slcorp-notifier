@@ -3,7 +3,7 @@ package telemetry_test
 import (
 	"testing"
 
-	"notification-service/internal/infra/telemetry"
+	"notifier/internal/infra/telemetry"
 )
 
 func TestNewMetrics_DoesNotPanic(t *testing.T) {

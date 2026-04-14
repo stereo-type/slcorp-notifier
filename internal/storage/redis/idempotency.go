@@ -20,7 +20,7 @@ func NewIdempotencyStore(client *redis.Client) *IdempotencyStore {
 // SetIfNotExists записывает key→value только если ключ не существует.
 // Возвращает true если запись произошла (новый ключ), false если ключ уже был.
 func (s *IdempotencyStore) SetIfNotExists(ctx context.Context, key, value string, ttl time.Duration) (bool, error) {
-	ok, err := s.client.SetNX(ctx, idempotencyKey(key), value, ttl).Result()
+	ok, err := s.client.SetNX(ctx, idempotencyKey(key), value, ttl).Result() //nolint:staticcheck
 	if err != nil {
 		return false, err
 	}

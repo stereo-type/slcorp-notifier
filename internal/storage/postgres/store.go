@@ -5,7 +5,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"notification-service/internal/domain"
+
+	"notifier/internal/domain"
 )
 
 // NotificationStore — интерфейс для работы с уведомлениями в PostgreSQL.

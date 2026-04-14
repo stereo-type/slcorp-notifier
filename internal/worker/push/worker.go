@@ -8,10 +8,11 @@ import (
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
-	"notification-service/internal/domain"
-	kafkamsg "notification-service/internal/infra/kafka"
-	"notification-service/internal/provider"
-	"notification-service/internal/storage/postgres"
+
+	"notifier/internal/domain"
+	kafkamsg "notifier/internal/infra/kafka"
+	"notifier/internal/provider"
+	"notifier/internal/storage/postgres"
 )
 
 // KafkaConsumer читает сообщения из Kafka.
@@ -25,6 +26,8 @@ type KafkaProducer interface {
 }
 
 // PushWorker читает из notifications.push и отправляет через FCM/APNs.
+//
+//nolint:revive
 type PushWorker struct {
 	consumer KafkaConsumer
 	registry *provider.Registry

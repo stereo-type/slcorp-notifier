@@ -3,7 +3,7 @@ package domain_test
 import (
 	"testing"
 
-	"notification-service/internal/domain"
+	"notifier/internal/domain"
 )
 
 func TestChannelIsValid(t *testing.T) {

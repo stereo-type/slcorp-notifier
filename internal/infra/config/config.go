@@ -51,7 +51,7 @@ type ProvidersConfig struct {
 }
 
 type EmailProvidersConfig struct {
-	Primary  string        `mapstructure:"primary"`
+	Primary  string         `mapstructure:"primary"`
 	SendGrid SendGridConfig `mapstructure:"sendgrid"`
 	SES      SESConfig      `mapstructure:"ses"`
 }

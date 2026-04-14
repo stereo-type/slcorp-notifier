@@ -8,10 +8,11 @@ import (
 
 	"github.com/google/uuid"
 	"go.uber.org/zap"
-	"notification-service/internal/domain"
-	kafkamsg "notification-service/internal/infra/kafka"
-	"notification-service/internal/provider"
-	emailworker "notification-service/internal/worker/email"
+
+	"notifier/internal/domain"
+	kafkamsg "notifier/internal/infra/kafka"
+	"notifier/internal/provider"
+	emailworker "notifier/internal/worker/email"
 )
 
 // --- mocks ---
@@ -37,9 +38,9 @@ type mockProvider struct {
 	called  int
 }
 
-func (m *mockProvider) Name() string                                               { return m.name }
-func (m *mockProvider) Channel() domain.Channel                                    { return m.channel }
-func (m *mockProvider) HealthCheck(_ context.Context) error                        { return nil }
+func (m *mockProvider) Name() string                        { return m.name }
+func (m *mockProvider) Channel() domain.Channel             { return m.channel }
+func (m *mockProvider) HealthCheck(_ context.Context) error { return nil }
 func (m *mockProvider) Send(_ context.Context, _ *domain.Message) (string, error) {
 	m.called++
 	return m.extID, m.err

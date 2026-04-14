@@ -1,0 +1,24 @@
+# air config для Worker
+root = "."
+tmp_dir = "tmp"
+
+[build]
+  cmd = "go build -o ./tmp/worker ./cmd/worker"
+  bin = "./tmp/worker"
+  include_ext = ["go"]
+  exclude_dir = ["tmp", "bin", "deploy", "migrations"]
+  delay = 500
+  kill_delay = "200ms"
+  send_interrupt = true
+
+[log]
+  time = false
+
+[color]
+  build = "yellow"
+  runner = "green"
+  watcher = "cyan"
+  app = ""
+
+[misc]
+  clean_on_exit = true
