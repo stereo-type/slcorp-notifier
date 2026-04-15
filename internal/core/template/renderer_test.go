@@ -1,7 +1,6 @@
 package template
 
 import (
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -82,39 +81,41 @@ func TestRender_FormatPrice(t *testing.T) {
 }
 
 func TestRender_CacheHit(t *testing.T) {
-	// Wrap cache to count compile calls.
-	compileCount := atomic.Int32{}
-
 	r := NewRenderer()
-	origCompile := r.compile
-	_ = origCompile // used below via closure
 
-	tpl := newTpl("hi {{index . \"x\"}}", "", "")
-	data := map[string]any{"x": "1"}
+	// Step 1: render a valid template (populates the cache).
+	id := uuid.New()
+	tpl1 := &domain.Template{
+		ID:      id,
+		Version: 1,
+		Subject: "hi {{index . \"x\"}}",
+	}
+	data := map[string]any{"x": "world"}
 
-	// Prime the cache.
-	_, _, _, err := r.Render(tpl, data)
+	subj, _, _, err := r.Render(tpl1, data)
 	if err != nil {
 		t.Fatalf("first render: %v", err)
 	}
-	compileCount.Add(1)
+	if subj != "hi world" {
+		t.Errorf("first render subject: got %q, want %q", subj, "hi world")
+	}
 
-	// Second render with same ID+version should use cached templates.
-	_, _, _, err = r.Render(tpl, data)
+	// Step 2: build a second template with the SAME ID+Version but invalid syntax.
+	// If the renderer re-compiles, this will fail.  If it uses the cache, it succeeds.
+	tpl2 := &domain.Template{
+		ID:      id,
+		Version: 1,         // same version → same cache key
+		Subject: "{{invalid", // deliberately broken
+	}
+
+	subj2, _, _, err := r.Render(tpl2, data)
 	if err != nil {
-		t.Fatalf("second render: %v", err)
+		t.Fatalf("cache-hit render returned error (cache miss?): %v", err)
 	}
-
-	// Verify cache entry exists.
-	key := cacheKey{ID: tpl.ID, Version: tpl.Version}
-	compiled, ok := r.cache.get(key)
-	if !ok {
-		t.Fatal("expected cache entry to exist after rendering")
+	// Output must come from the cached (valid) template, not the broken one.
+	if subj2 != "hi world" {
+		t.Errorf("cache-hit subject: got %q, want %q", subj2, "hi world")
 	}
-	if compiled == nil {
-		t.Fatal("cached compiled templates should not be nil")
-	}
-	_ = compileCount
 }
 
 func TestRender_TruncateFunction(t *testing.T) {

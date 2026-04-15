@@ -64,13 +64,11 @@ func NewRenderer() *Renderer {
 func (r *Renderer) Render(tpl *domain.Template, data map[string]any) (subject, bodyHTML, bodyText string, err error) {
 	key := cacheKey{ID: tpl.ID, Version: tpl.Version}
 
-	compiled, ok := r.cache.get(key)
-	if !ok {
-		compiled, err = r.compile(tpl)
-		if err != nil {
-			return
-		}
-		r.cache.set(key, compiled)
+	compiled, err := r.cache.getOrStore(key, func() (*compiledTemplates, error) {
+		return r.compile(tpl)
+	})
+	if err != nil {
+		return
 	}
 
 	subject, err = execute(compiled.subject, data)
