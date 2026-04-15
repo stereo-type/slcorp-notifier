@@ -25,6 +25,7 @@ func NewRouter(
 	wsHandler *handler.WebSocketHandler,
 	prefsHandler *handler.PreferencesHandler,
 	templateHandler *handler.TemplateHandler,
+	attachmentHandler *handler.AttachmentHandler,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -72,6 +73,8 @@ func NewRouter(
 		r.Put("/v1/templates/{id}", templateHandler.Update)
 		r.Delete("/v1/templates/{id}", templateHandler.Delete)
 		r.Post("/v1/templates/{id}/preview", templateHandler.Preview)
+
+		r.Post("/v1/attachments/presign", attachmentHandler.Presign)
 	})
 
 	return r

@@ -9,6 +9,11 @@ import (
 	"notifier/internal/domain"
 )
 
+// AttachmentStore — интерфейс для работы с вложениями в PostgreSQL.
+type AttachmentStore interface {
+	CreateAttachment(ctx context.Context, a *domain.Attachment) error
+}
+
 // TemplateStore — интерфейс для работы с шаблонами в PostgreSQL.
 type TemplateStore interface {
 	CreateTemplate(ctx context.Context, t *domain.Template) error

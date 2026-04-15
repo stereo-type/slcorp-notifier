@@ -35,6 +35,7 @@ import (
 	"notifier/internal/domain"
 	"notifier/internal/infra/config"
 	"notifier/internal/infra/kafka"
+	s3client "notifier/internal/infra/s3"
 	"notifier/internal/infra/telemetry"
 	"notifier/internal/provider"
 	emailprovider "notifier/internal/provider/email"
@@ -88,6 +89,7 @@ func run() error {
 
 	store := pgstore.NewNotificationStore(pool)
 	templateStore := pgstore.NewTemplateStore(pool)
+	attachmentStore := pgstore.NewAttachmentStore(pool)
 
 	// Redis
 	redisClient, err := redisstore.NewClient(cfg.Redis.Addr, cfg.Redis.Password, cfg.Redis.DB)
@@ -138,6 +140,25 @@ func run() error {
 	renderer := coretemplate.NewRenderer()
 	templateHandler := handler.NewTemplateHandler(templateStore, renderer)
 
+	// S3 client
+	s3Cfg := cfg.S3
+	var attachmentS3Client handler.S3Client
+	if s3Cfg.Bucket != "" {
+		c, err := s3client.New(ctx,
+			s3Cfg.Region,
+			s3Cfg.Bucket,
+			s3Cfg.Endpoint,
+			s3Cfg.AccessKeyID,
+			s3Cfg.SecretAccessKey,
+		)
+		if err != nil {
+			return fmt.Errorf("s3 client: %w", err)
+		}
+		attachmentS3Client = c
+	}
+
+	attachmentHandler := handler.NewAttachmentHandler(attachmentS3Client, attachmentStore)
+
 	// In-App WebSocket hub
 	inappHub := inappworker.NewHub(logger)
 	defer inappHub.Close() //nolint:errcheck
@@ -149,7 +170,7 @@ func run() error {
 	inappW := inappworker.New(inappConsumer, inappHub, logger)
 
 	// Router
-	router := api.NewRouter(cfg.Server.APIKey, logger, metrics, notifHandler, healthHandler, wsHandler, prefsHandler, templateHandler)
+	router := api.NewRouter(cfg.Server.APIKey, logger, metrics, notifHandler, healthHandler, wsHandler, prefsHandler, templateHandler, attachmentHandler)
 
 	// HTTP server
 	srv := &http.Server{

@@ -39,9 +39,11 @@ type KafkaConfig struct {
 }
 
 type S3Config struct {
-	Bucket   string `mapstructure:"bucket"`
-	Region   string `mapstructure:"region"`
-	Endpoint string `mapstructure:"endpoint"`
+	Bucket          string `mapstructure:"bucket"`
+	Region          string `mapstructure:"region"`
+	Endpoint        string `mapstructure:"endpoint"`
+	AccessKeyID     string `mapstructure:"access_key_id"`
+	SecretAccessKey string `mapstructure:"secret_access_key"`
 }
 
 type ProvidersConfig struct {
