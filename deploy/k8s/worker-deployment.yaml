@@ -1,0 +1,155 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifier-worker-email
+  namespace: notifier
+  labels:
+    app: notifier-worker-email
+    worker: email
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notifier-worker-email
+  template:
+    metadata:
+      labels:
+        app: notifier-worker-email
+        worker: email
+    spec:
+      containers:
+        - name: worker
+          image: notifier-worker:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: WORKER_TYPE
+              value: "email"
+          envFrom:
+            - configMapRef:
+                name: notifier-config
+            - secretRef:
+                name: notifier-secrets
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifier-worker-sms
+  namespace: notifier
+  labels:
+    app: notifier-worker-sms
+    worker: sms
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notifier-worker-sms
+  template:
+    metadata:
+      labels:
+        app: notifier-worker-sms
+        worker: sms
+    spec:
+      containers:
+        - name: worker
+          image: notifier-worker:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: WORKER_TYPE
+              value: "sms"
+          envFrom:
+            - configMapRef:
+                name: notifier-config
+            - secretRef:
+                name: notifier-secrets
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifier-worker-push
+  namespace: notifier
+  labels:
+    app: notifier-worker-push
+    worker: push
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notifier-worker-push
+  template:
+    metadata:
+      labels:
+        app: notifier-worker-push
+        worker: push
+    spec:
+      containers:
+        - name: worker
+          image: notifier-worker:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: WORKER_TYPE
+              value: "push"
+          envFrom:
+            - configMapRef:
+                name: notifier-config
+            - secretRef:
+                name: notifier-secrets
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifier-worker-inapp
+  namespace: notifier
+  labels:
+    app: notifier-worker-inapp
+    worker: inapp
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: notifier-worker-inapp
+  template:
+    metadata:
+      labels:
+        app: notifier-worker-inapp
+        worker: inapp
+    spec:
+      containers:
+        - name: worker
+          image: notifier-worker:latest
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: WORKER_TYPE
+              value: "inapp"
+          envFrom:
+            - configMapRef:
+                name: notifier-config
+            - secretRef:
+                name: notifier-secrets
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

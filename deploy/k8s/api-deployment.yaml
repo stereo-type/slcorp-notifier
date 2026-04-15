@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notifier-api
+  namespace: notifier
+  labels:
+    app: notifier-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: notifier-api
+  template:
+    metadata:
+      labels:
+        app: notifier-api
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8087"
+        prometheus.io/path: "/metrics"
+    spec:
+      containers:
+        - name: api
+          image: notifier-api:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8087
+              name: http
+          envFrom:
+            - configMapRef:
+                name: notifier-config
+            - secretRef:
+                name: notifier-secrets
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8087
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8087
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: notifier-api
+  namespace: notifier
+  labels:
+    app: notifier-api
+spec:
+  selector:
+    app: notifier-api
+  ports:
+    - name: http
+      port: 80
+      targetPort: 8087
+  type: ClusterIP
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: notifier-api-hpa
+  namespace: notifier
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: notifier-api
+  minReplicas: 2
+  maxReplicas: 10
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
