@@ -156,7 +156,6 @@ func (r *Resolver) matchChannels(prefs []*domain.UserPreference, notifType strin
 
 // filterOptOuts убирает каналы от которых пользователь отписался.
 func (r *Resolver) filterOptOuts(channels []domain.Channel, optOuts []*domain.OptOut, notifType string) []domain.Channel {
-	optOutSet := make(map[string]bool)
 	for _, o := range optOuts {
 		g, err := glob.Compile(o.TypePattern)
 		if err != nil {
@@ -166,11 +165,7 @@ func (r *Resolver) filterOptOuts(channels []domain.Channel, optOuts []*domain.Op
 			// Если opt-out матчит тип — отписка от всего
 			return nil
 		}
-		optOutSet[o.TypePattern] = true
 	}
-
-	// Фильтруем каналы (упрощённая логика — opt-out по типу убирает всё)
-	_ = optOutSet
 	return channels
 }
 

@@ -47,19 +47,6 @@ type redisChecker struct{ c *goredis.Client }
 
 func (r *redisChecker) Ping(ctx context.Context) error { return r.c.Ping(ctx).Err() }
 
-// noopPrefsStore — заглушка для MVP
-type noopPrefsStore struct{}
-
-func (n *noopPrefsStore) GetPreferencesByUserID(_ context.Context, _ string) ([]*domain.UserPreference, error) {
-	return nil, nil
-}
-func (n *noopPrefsStore) GetOptOutsByUserID(_ context.Context, _ string) ([]*domain.OptOut, error) {
-	return nil, nil
-}
-func (n *noopPrefsStore) GetQuietHours(_ context.Context, _ string) (*domain.QuietHours, error) {
-	return nil, nil
-}
-
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintf(os.Stderr, "error: %v\n", err)
@@ -135,7 +122,7 @@ func run() error {
 		defaults = []domain.Channel{domain.ChannelEmail}
 	}
 
-	resolver := routing.New(&noopPrefsStore{}, cacheStore, defaults)
+	resolver := routing.New(store, cacheStore, defaults)
 	notifService := notification.New(store, deduplicator, resolver, kafkaProducer, logger)
 
 	// Handlers
