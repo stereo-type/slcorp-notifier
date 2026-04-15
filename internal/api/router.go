@@ -24,6 +24,7 @@ func NewRouter(
 	healthHandler *handler.HealthHandler,
 	wsHandler *handler.WebSocketHandler,
 	prefsHandler *handler.PreferencesHandler,
+	templateHandler *handler.TemplateHandler,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -64,6 +65,13 @@ func NewRouter(
 
 		r.Get("/v1/preferences/{user_id}", prefsHandler.Get)
 		r.Put("/v1/preferences/{user_id}", prefsHandler.Upsert)
+
+		r.Get("/v1/templates", templateHandler.List)
+		r.Post("/v1/templates", templateHandler.Create)
+		r.Get("/v1/templates/{id}", templateHandler.GetByID)
+		r.Put("/v1/templates/{id}", templateHandler.Update)
+		r.Delete("/v1/templates/{id}", templateHandler.Delete)
+		r.Post("/v1/templates/{id}/preview", templateHandler.Preview)
 	})
 
 	return r

@@ -31,6 +31,7 @@ import (
 	"notifier/internal/core/dedup"
 	"notifier/internal/core/notification"
 	"notifier/internal/core/routing"
+	coretemplate "notifier/internal/core/template"
 	"notifier/internal/domain"
 	"notifier/internal/infra/config"
 	"notifier/internal/infra/kafka"
@@ -86,6 +87,7 @@ func run() error {
 	defer pool.Close()
 
 	store := pgstore.NewNotificationStore(pool)
+	templateStore := pgstore.NewTemplateStore(pool)
 
 	// Redis
 	redisClient, err := redisstore.NewClient(cfg.Redis.Addr, cfg.Redis.Password, cfg.Redis.DB)
@@ -133,6 +135,9 @@ func run() error {
 	})
 	prefsHandler := handler.NewPreferencesHandler(store)
 
+	renderer := coretemplate.NewRenderer()
+	templateHandler := handler.NewTemplateHandler(templateStore, renderer)
+
 	// In-App WebSocket hub
 	inappHub := inappworker.NewHub(logger)
 	defer inappHub.Close() //nolint:errcheck
@@ -144,7 +149,7 @@ func run() error {
 	inappW := inappworker.New(inappConsumer, inappHub, logger)
 
 	// Router
-	router := api.NewRouter(cfg.Server.APIKey, logger, metrics, notifHandler, healthHandler, wsHandler, prefsHandler)
+	router := api.NewRouter(cfg.Server.APIKey, logger, metrics, notifHandler, healthHandler, wsHandler, prefsHandler, templateHandler)
 
 	// HTTP server
 	srv := &http.Server{

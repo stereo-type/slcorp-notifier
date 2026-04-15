@@ -9,6 +9,17 @@ import (
 	"notifier/internal/domain"
 )
 
+// TemplateStore — интерфейс для работы с шаблонами в PostgreSQL.
+type TemplateStore interface {
+	CreateTemplate(ctx context.Context, t *domain.Template) error
+	GetTemplateByID(ctx context.Context, id uuid.UUID) (*domain.Template, error)
+	ListTemplates(ctx context.Context) ([]*domain.Template, error)
+	// UpdateTemplate создаёт новую версию шаблона (version+1) и деактивирует предыдущую.
+	UpdateTemplate(ctx context.Context, t *domain.Template) error
+	// DeleteTemplate выполняет мягкое удаление (is_active=false).
+	DeleteTemplate(ctx context.Context, id uuid.UUID) error
+}
+
 // NotificationStore — интерфейс для работы с уведомлениями в PostgreSQL.
 type NotificationStore interface {
 	CreateNotification(ctx context.Context, n *domain.Notification) error
