@@ -31,6 +31,7 @@ func NewRouter(
 
 	// Глобальные middleware
 	r.Use(chimiddleware.Recoverer)
+	r.Use(middleware.Tracing)
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Logger(logger))
 	r.Use(middleware.Metrics(metrics))

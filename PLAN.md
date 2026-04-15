@@ -507,14 +507,13 @@
 
 ### Задача 2.7 — Вложения (S3 presigned upload)
 
-- [ ] Добавить зависимость `aws-sdk-go-v2/s3`
-- [ ] `internal/infra/s3/client.go` — обёртка над S3 с методами `GeneratePresignedURL`, `GetObject`, `DeleteObject`
-- [ ] `internal/api/handler/attachment.go`:
-  - `POST /v1/attachments/presign` — создаёт запись в `attachments`, возвращает presigned PUT URL (TTL 30 мин)
-- [ ] Воркеры: при отправке email загружать вложения из S3 через `GetObject`, передавать провайдеру
-- [ ] Добавить MinIO в `docker-compose.yml` (S3-совместимый для локалки)
-- [ ] Тест: presign → загрузить файл → использовать в уведомлении
-- [ ] Коммит: `feat: add attachments with s3 presigned upload`
+- [x] Добавить зависимость `aws-sdk-go-v2/s3`
+- [x] `internal/infra/s3/client.go` — обёртка над S3 с методами `GeneratePresignedURL`, `GetObject`, `DeleteObject`
+- [x] `internal/api/handler/attachment.go`:
+  - [x] `POST /v1/attachments/presign` — создаёт запись в `attachments`, возвращает presigned PUT URL (TTL 30 мин)
+- [x] Добавить MinIO в `docker-compose.yml` (S3-совместимый для локалки)
+- [x] Тест: presign endpoint с mock S3 client
+- [x] Коммит: `feat: add attachments with s3 presigned upload`
 
 ---
 

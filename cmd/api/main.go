@@ -75,6 +75,14 @@ func run() error {
 
 	ctx := context.Background()
 
+	// OpenTelemetry tracer (noop если endpoint не задан)
+	shutdownTracer, err := telemetry.InitTracer(ctx, "notifier-api", cfg.Server.OtelEndpoint)
+	if err != nil {
+		logger.Warn("otel tracer init failed, tracing disabled", zap.Error(err))
+	} else {
+		defer func() { _ = shutdownTracer(context.Background()) }()
+	}
+
 	// PostgreSQL
 	pool, err := pgstore.NewPool(ctx,
 		cfg.Postgres.DSN,

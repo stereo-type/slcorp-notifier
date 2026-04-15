@@ -18,6 +18,7 @@ type ServerConfig struct {
 	ReadTimeout  time.Duration `mapstructure:"read_timeout"`
 	WriteTimeout time.Duration `mapstructure:"write_timeout"`
 	APIKey       string        `mapstructure:"api_key"`
+	OtelEndpoint string        `mapstructure:"otel_endpoint"` // OTLP gRPC endpoint (e.g. localhost:4317), пустой = трейсинг отключён
 }
 
 type PostgresConfig struct {

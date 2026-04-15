@@ -7,12 +7,17 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/codes"
 	"go.uber.org/zap"
 
 	"notifier/internal/domain"
 	kafkamsg "notifier/internal/infra/kafka"
 	"notifier/internal/storage/postgres"
 )
+
+const tracerName = "notifier/notification"
 
 // Deduplicator проверяет и регистрирует ключи идемпотентности.
 type Deduplicator interface {
@@ -82,10 +87,21 @@ func New(
 
 // Send принимает запрос, сохраняет в БД и публикует в Kafka.
 func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, error) {
+	ctx, span := otel.Tracer(tracerName).Start(ctx, "notification.Send")
+	defer span.End()
+
+	span.SetAttributes(
+		attribute.String("user_id", req.UserID),
+		attribute.String("type", req.Type),
+		attribute.String("priority", string(req.Priority)),
+	)
+
 	// 1. Проверить idempotency
 	if req.IdempotencyKey != "" {
 		existingID, isDup, err := s.dedup.Check(ctx, req.IdempotencyKey)
 		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "dedup check failed")
 			return nil, fmt.Errorf("dedup check: %w", err)
 		}
 		if isDup {
@@ -103,6 +119,8 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 		var err error
 		channels, err = s.resolver.Resolve(ctx, req.UserID, req.Type)
 		if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, "resolve channels failed")
 			return nil, fmt.Errorf("resolve channels: %w", err)
 		}
 	}
@@ -127,8 +145,12 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 	}
 
 	if err := s.store.CreateNotification(ctx, notif); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "create notification failed")
 		return nil, fmt.Errorf("create notification: %w", err)
 	}
+
+	span.SetAttributes(attribute.String("notification_id", notif.ID.String()))
 
 	// 4. Создать записи каналов и опубликовать в Kafka
 	for _, ch := range channels {
