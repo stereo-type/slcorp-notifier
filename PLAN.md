@@ -435,35 +435,35 @@
 
 ### Задача 2.1 — SMS канал (Twilio)
 
-- [ ] Добавить зависимость `kevinburke/twilio-go` или использовать HTTP клиент напрямую
-- [ ] `internal/provider/sms/twilio.go` — реализует `Provider`
-- [ ] `internal/provider/sms/vonage.go` — резервный провайдер
-- [ ] `internal/worker/sms/worker.go` — аналог Email Worker для топика `notifications.sms`
-- [ ] Зарегистрировать SMS провайдеры и воркер в `cmd/worker/main.go`
-- [ ] Тесты для провайдеров (mock HTTP)
-- [ ] Коммит: `feat: add sms channel`
+- [x] Добавить зависимость `kevinburke/twilio-go` или использовать HTTP клиент напрямую
+- [x] `internal/provider/sms/twilio.go` — реализует `Provider`
+- [x] `internal/provider/sms/vonage.go` — резервный провайдер
+- [x] `internal/worker/sms/worker.go` — аналог Email Worker для топика `notifications.sms`
+- [x] Зарегистрировать SMS провайдеры и воркер в `cmd/worker/main.go`
+- [x] Тесты для провайдеров (mock HTTP)
+- [x] Коммит: `feat: add sms channel`
 
 ---
 
 ### Задача 2.2 — In-App канал (WebSocket)
 
-- [ ] Добавить зависимость `gorilla/websocket`
-- [ ] `internal/worker/inapp/hub.go` — WebSocket hub: хранит соединения per user_id, broadcast сообщений
-- [ ] `internal/worker/inapp/worker.go` — читает из Kafka `notifications.inapp`, пушит в hub
-- [ ] `internal/api/handler/ws.go` — `GET /v1/ws` — WebSocket upgrade endpoint
-- [ ] Тест hub: подключиться, получить сообщение
-- [ ] Коммит: `feat: add in-app websocket channel`
+- [x] Добавить зависимость `gorilla/websocket`
+- [x] `internal/worker/inapp/hub.go` — WebSocket hub: хранит соединения per user_id, broadcast сообщений
+- [x] `internal/worker/inapp/worker.go` — читает из Kafka `notifications.inapp`, пушит в hub
+- [x] `internal/api/handler/ws.go` — `GET /v1/ws` — WebSocket upgrade endpoint
+- [x] Тест hub: подключиться, получить сообщение
+- [x] Коммит: `feat: add in-app websocket channel`
 
 ---
 
 ### Задача 2.3 — Circuit Breaker + failover
 
-- [ ] Добавить зависимость `sony/gobreaker`
-- [ ] `internal/provider/registry.go` — обернуть каждый провайдер в `CircuitBreaker`
-- [ ] Обновить worker loop: если CB открыт — skip провайдер без retry, перейти к следующему
-- [ ] Метрика `provider_circuit_breaker_state{provider}` (0=closed, 1=open, 2=half-open)
-- [ ] Unit-тест: провайдер падает 5 раз → CB открывается → следующий провайдер используется
-- [ ] Коммит: `feat: add circuit breaker for providers`
+- [x] Добавить зависимость `sony/gobreaker`
+- [x] `internal/provider/circuit_breaker.go` — `CBProvider` обёртка; `NewRegistryWithCB` в registry.go
+- [x] Обновить worker loop: если CB открыт — skip провайдер без retry, перейти к следующему
+- [x] Метрика `provider_circuit_breaker_state{provider}` (0=closed, 1=open, 2=half-open)
+- [x] Unit-тест: провайдер падает 5 раз → CB открывается → следующий провайдер используется
+- [x] Коммит: `feat: add circuit breaker for providers`
 
 ---
 
@@ -639,6 +639,6 @@
 
 | Фаза | Задачи | Статус |
 |------|--------|--------|
-| Фаза 1 — MVP | 1.1 – 1.23 | `[ ]` |
+| Фаза 1 — MVP | 1.1 – 1.23 | `[x]` |
 | Фаза 2 — Production-ready | 2.1 – 2.10 | `[ ]` |
 | Фаза 3 — Scale | 3.1 – 3.6 | `[ ]` |

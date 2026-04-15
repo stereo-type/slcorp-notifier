@@ -11,12 +11,15 @@ import (
 
 	"notifier/internal/infra/config"
 	"notifier/internal/infra/kafka"
+	"notifier/internal/infra/telemetry"
 	"notifier/internal/provider"
 	emailprovider "notifier/internal/provider/email"
 	pushprovider "notifier/internal/provider/push"
+	smsprovider "notifier/internal/provider/sms"
 	pgstore "notifier/internal/storage/postgres"
 	emailworker "notifier/internal/worker/email"
 	pushworker "notifier/internal/worker/push"
+	smsworker "notifier/internal/worker/sms"
 )
 
 func main() {
@@ -61,8 +64,9 @@ func run() error {
 	dlqProducer := kafka.NewProducer(cfg.Kafka.Brokers)
 	defer dlqProducer.Close() //nolint:errcheck
 
-	// Providers registry
-	registry := provider.NewRegistry()
+	// Metrics + providers registry с circuit breaker
+	metrics := telemetry.NewMetrics()
+	registry := provider.NewRegistryWithCB(metrics.ProviderCBState)
 
 	if cfg.Providers.Email.SendGrid.APIKey != "" {
 		sgProvider := emailprovider.NewSendGridProvider(
@@ -81,6 +85,15 @@ func run() error {
 		}
 	}
 
+	if cfg.Providers.SMS.Twilio.AccountSID != "" {
+		twilioProvider := smsprovider.NewTwilioProvider(
+			cfg.Providers.SMS.Twilio.AccountSID,
+			cfg.Providers.SMS.Twilio.AuthToken,
+			cfg.Providers.SMS.Twilio.FromNumber,
+		)
+		registry.Register(twilioProvider, 1)
+	}
+
 	// Email worker
 	emailConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicEmail, cfg.Kafka.ConsumerGroup)
 	emailW := emailworker.New(emailConsumer, registry, store, dlqProducer, logger)
@@ -89,11 +102,15 @@ func run() error {
 	pushConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicPush, cfg.Kafka.ConsumerGroup)
 	pushW := pushworker.New(pushConsumer, registry, store, dlqProducer, logger)
 
+	// SMS worker
+	smsConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicSMS, cfg.Kafka.ConsumerGroup)
+	smsW := smsworker.New(smsConsumer, registry, store, dlqProducer, logger)
+
 	// Graceful shutdown
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 
-	errCh := make(chan error, 2)
+	errCh := make(chan error, 3)
 
 	go func() {
 		if err := emailW.Run(ctx); err != nil {
@@ -104,6 +121,12 @@ func run() error {
 	go func() {
 		if err := pushW.Run(ctx); err != nil {
 			errCh <- fmt.Errorf("push worker: %w", err)
+		}
+	}()
+
+	go func() {
+		if err := smsW.Run(ctx); err != nil {
+			errCh <- fmt.Errorf("sms worker: %w", err)
 		}
 	}()
 

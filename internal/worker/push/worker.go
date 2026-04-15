@@ -3,6 +3,7 @@ package push
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -79,7 +80,13 @@ func (w *PushWorker) handle(ctx context.Context, msg kafkamsg.ConsumedMessage) e
 	for _, p := range providers {
 		extID, err := w.sendWithRetry(ctx, p, domainMsg, km.Metadata.MaxAttempts)
 		if err != nil {
-			w.logger.Warn("provider failed", zap.String("provider", p.Name()), zap.Error(err))
+			if errors.Is(err, provider.ErrCircuitOpen) {
+				w.logger.Debug("circuit breaker open, skipping provider",
+					zap.String("provider", p.Name()),
+				)
+			} else {
+				w.logger.Warn("provider failed", zap.String("provider", p.Name()), zap.Error(err))
+			}
 			lastErr = err
 			continue
 		}
@@ -98,6 +105,8 @@ func (w *PushWorker) handle(ctx context.Context, msg kafkamsg.ConsumedMessage) e
 	return lastErr
 }
 
+// sendWithRetry пытается отправить maxAttempts раз с exponential backoff.
+// Если провайдер возвращает ErrCircuitOpen — retry не выполняется.
 func (w *PushWorker) sendWithRetry(ctx context.Context, p provider.Provider, msg *domain.Message, maxAttempts int) (string, error) {
 	if maxAttempts <= 0 {
 		maxAttempts = 3
@@ -108,6 +117,9 @@ func (w *PushWorker) sendWithRetry(ctx context.Context, p provider.Provider, msg
 		extID, err := p.Send(ctx, msg)
 		if err == nil {
 			return extID, nil
+		}
+		if errors.Is(err, provider.ErrCircuitOpen) {
+			return "", err
 		}
 		lastErr = err
 		if i < maxAttempts-1 {
