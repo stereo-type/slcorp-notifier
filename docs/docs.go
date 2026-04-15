@@ -392,8 +392,6 @@ var SwaggerInfo = &swag.Spec{
 	Description:      "Сервис для отправки уведомлений (email, push, SMS, in-app). Поддерживает дедупликацию, маршрутизацию и асинхронную обработку.",
 	InfoInstanceName: "swagger",
 	SwaggerTemplate:  docTemplate,
-	LeftDelim:        "{{",
-	RightDelim:       "}}",
 }
 
 func init() {

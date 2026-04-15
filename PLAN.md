@@ -469,13 +469,13 @@
 
 ### Задача 2.4 — User Preferences API
 
-- [ ] `internal/api/handler/preferences.go`:
-  - `GET /v1/preferences/{user_id}`
-  - `PUT /v1/preferences/{user_id}` — upsert channels, quiet_hours, opt_out
-- [ ] Обновить `Resolver` в `core/routing`: учитывать quiet_hours (если текущее время в тихих часах → set `schedule_at`)
-- [ ] `pkg/idempotency/` — вынести утилиту idempotency key хеширования
-- [ ] Тесты для preferences handler
-- [ ] Коммит: `feat: add user preferences api`
+- [x] `internal/api/handler/preferences.go`:
+  - [x] `GET /v1/preferences/{user_id}`
+  - [x] `PUT /v1/preferences/{user_id}` — upsert channels, quiet_hours, opt_out
+- [x] Обновить `Resolver` в `core/routing`: учитывать quiet_hours (если текущее время в тихих часах → set `schedule_at`)
+- [x] `pkg/idempotency/` — вынести утилиту idempotency key хеширования
+- [x] Тесты для preferences handler
+- [x] Коммит: `feat: add user preferences api`
 
 ---
 
@@ -483,11 +483,11 @@
 
 **Файлы:** `internal/core/template/`
 
-- [ ] `internal/core/template/renderer.go` — struct `Renderer`, метод `Render(tpl *domain.Template, data map[string]any) (subject, bodyHTML, bodyText string, err error)` через `text/template`
-- [ ] Регистрация кастомных функций: `formatDate`, `formatPrice`, `truncate`, `upper`, `lower`
-- [ ] `internal/core/template/cache.go` — кэширование скомпилированных шаблонов в `sync.Map`
-- [ ] Тесты: рендер с переменными, кастомная функция `formatDate`
-- [ ] Коммит: `feat: add template renderer`
+- [x] `internal/core/template/renderer.go` — struct `Renderer`, метод `Render(tpl *domain.Template, data map[string]any) (subject, bodyHTML, bodyText string, err error)` через `text/template`
+- [x] Регистрация кастомных функций: `formatDate`, `formatPrice`, `truncate`, `upper`, `lower`
+- [x] `internal/core/template/cache.go` — кэширование скомпилированных шаблонов в `sync.Map`
+- [x] Тесты: рендер с переменными, кастомная функция `formatDate`
+- [x] Коммит: `feat: add template renderer`
 
 ---
 

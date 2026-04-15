@@ -67,11 +67,18 @@ type SESConfig struct {
 type SMSProvidersConfig struct {
 	Primary string       `mapstructure:"primary"`
 	Twilio  TwilioConfig `mapstructure:"twilio"`
+	Vonage  VonageConfig `mapstructure:"vonage"`
 }
 
 type TwilioConfig struct {
 	AccountSID string `mapstructure:"account_sid"`
 	AuthToken  string `mapstructure:"auth_token"`
+	FromNumber string `mapstructure:"from_number"`
+}
+
+type VonageConfig struct {
+	APIKey     string `mapstructure:"api_key"`
+	APISecret  string `mapstructure:"api_secret"`
 	FromNumber string `mapstructure:"from_number"`
 }
 

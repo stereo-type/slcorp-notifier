@@ -54,6 +54,7 @@ func (s *pgTemplateStore) ListTemplates(ctx context.Context) ([]*domain.Template
 	rows, err := s.pool.Query(ctx, `
 		SELECT id, name, type, channel, version, subject, body_html, body_text, variables, is_active, created_at, updated_at
 		FROM templates
+		WHERE is_active = true
 		ORDER BY created_at DESC`)
 	if err != nil {
 		return nil, fmt.Errorf("list templates: %w", err)
