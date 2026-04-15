@@ -493,15 +493,15 @@
 
 ### Задача 2.6 — Templates CRUD API
 
-- [ ] `internal/api/handler/template.go`:
-  - `GET /v1/templates`
-  - `POST /v1/templates`
-  - `GET /v1/templates/{id}`
-  - `PUT /v1/templates/{id}` — создаёт новую версию (version+1)
-  - `DELETE /v1/templates/{id}` — soft delete (is_active=false)
-  - `POST /v1/templates/{id}/preview` — рендер с тестовыми данными
-- [ ] Тесты для CRUD
-- [ ] Коммит: `feat: add templates crud api`
+- [x] `internal/api/handler/template.go`:
+  - [x] `GET /v1/templates`
+  - [x] `POST /v1/templates`
+  - [x] `GET /v1/templates/{id}`
+  - [x] `PUT /v1/templates/{id}` — создаёт новую версию (version+1)
+  - [x] `DELETE /v1/templates/{id}` — soft delete (is_active=false)
+  - [x] `POST /v1/templates/{id}/preview` — рендер с тестовыми данными
+- [x] Тесты для CRUD
+- [x] Коммит: `feat: add templates crud api`
 
 ---
 
