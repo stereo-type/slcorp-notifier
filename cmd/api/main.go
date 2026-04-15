@@ -39,6 +39,7 @@ import (
 	emailprovider "notifier/internal/provider/email"
 	pgstore "notifier/internal/storage/postgres"
 	redisstore "notifier/internal/storage/redis"
+	inappworker "notifier/internal/worker/inapp"
 )
 
 // redisChecker адаптирует redis.Client к интерфейсу handler.Checker.
@@ -143,9 +144,20 @@ func run() error {
 		"postgres": pool,
 		"redis":    &redisChecker{redisClient},
 	})
+	prefsHandler := handler.NewPreferencesHandler(store)
+
+	// In-App WebSocket hub
+	inappHub := inappworker.NewHub(logger)
+	defer inappHub.Close() //nolint:errcheck
+
+	wsHandler := handler.NewWebSocketHandler(inappHub, logger)
+
+	// Kafka consumer для in-app worker
+	inappConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicInApp, cfg.Kafka.ConsumerGroup)
+	inappW := inappworker.New(inappConsumer, inappHub, logger)
 
 	// Router
-	router := api.NewRouter(cfg.Server.APIKey, logger, metrics, notifHandler, healthHandler)
+	router := api.NewRouter(cfg.Server.APIKey, logger, metrics, notifHandler, healthHandler, wsHandler, prefsHandler)
 
 	// HTTP server
 	srv := &http.Server{
@@ -159,6 +171,15 @@ func run() error {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 
+	errCh := make(chan error, 1)
+
+	// Запустить in-app worker в горутине
+	go func() {
+		if err := inappW.Run(ctx); err != nil {
+			errCh <- fmt.Errorf("in-app worker: %w", err)
+		}
+	}()
+
 	go func() {
 		logger.Info("api server starting", zap.String("addr", srv.Addr))
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
@@ -166,8 +187,12 @@ func run() error {
 		}
 	}()
 
-	<-stop
-	logger.Info("shutting down")
+	select {
+	case <-stop:
+		logger.Info("shutting down")
+	case err := <-errCh:
+		logger.Error("worker error", zap.Error(err))
+	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

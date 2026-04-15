@@ -22,6 +22,8 @@ func NewRouter(
 	metrics *telemetry.Metrics,
 	notifHandler *handler.NotificationHandler,
 	healthHandler *handler.HealthHandler,
+	wsHandler *handler.WebSocketHandler,
+	prefsHandler *handler.PreferencesHandler,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -58,6 +60,10 @@ func NewRouter(
 		r.Post("/v1/notifications", notifHandler.Send)
 		r.Get("/v1/notifications", notifHandler.List)
 		r.Get("/v1/notifications/{id}", notifHandler.Get)
+		r.Get("/v1/ws", wsHandler.Connect)
+
+		r.Get("/v1/preferences/{user_id}", prefsHandler.Get)
+		r.Put("/v1/preferences/{user_id}", prefsHandler.Upsert)
 	})
 
 	return r

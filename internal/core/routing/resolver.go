@@ -11,6 +11,57 @@ import (
 	"notifier/internal/domain"
 )
 
+// QuietHoursActive возвращает true и время окончания тихого периода, если now попадает в тихий период.
+func QuietHoursActive(qh *domain.QuietHours, now time.Time) (bool, time.Time) {
+	if qh == nil || !qh.Enabled {
+		return false, time.Time{}
+	}
+
+	loc := time.UTC
+	if qh.Timezone != "" {
+		if l, err := time.LoadLocation(qh.Timezone); err == nil {
+			loc = l
+		}
+	}
+	local := now.In(loc)
+
+	start, err := parseHHMM(qh.StartTime, local)
+	if err != nil {
+		return false, time.Time{}
+	}
+	end, err := parseHHMM(qh.EndTime, local)
+	if err != nil {
+		return false, time.Time{}
+	}
+
+	// Overnight period: start > end (e.g. 22:00 – 08:00)
+	if start.After(end) {
+		if local.Before(end) {
+			// We're in the early-morning part — end is today
+			return true, end
+		}
+		if !local.Before(start) {
+			// We're in the evening part — end is tomorrow
+			return true, end.Add(24 * time.Hour)
+		}
+		return false, time.Time{}
+	}
+
+	// Same-day period
+	if !local.Before(start) && local.Before(end) {
+		return true, end
+	}
+	return false, time.Time{}
+}
+
+func parseHHMM(hhmm string, ref time.Time) (time.Time, error) {
+	var h, m int
+	if _, err := fmt.Sscanf(hhmm, "%d:%d", &h, &m); err != nil {
+		return time.Time{}, fmt.Errorf("parse time %q: %w", hhmm, err)
+	}
+	return time.Date(ref.Year(), ref.Month(), ref.Day(), h, m, 0, 0, ref.Location()), nil
+}
+
 // PreferencesStore загружает пользовательские настройки.
 type PreferencesStore interface {
 	GetPreferencesByUserID(ctx context.Context, userID string) ([]*domain.UserPreference, error)
@@ -37,8 +88,24 @@ func New(store PreferencesStore, cache CacheStore, defaults []domain.Channel) *R
 	return &Resolver{store: store, cache: cache, defaults: defaults}
 }
 
+// ResolveResult содержит результат разрешения каналов.
+type ResolveResult struct {
+	Channels       []domain.Channel
+	QuietHoursEnd  *time.Time // не nil, если текущее время в тихих часах
+}
+
 // Resolve возвращает список каналов для доставки уведомления пользователю.
+// Если пользователь находится в тихом периоде, QuietHoursEnd указывает на время окончания.
 func (r *Resolver) Resolve(ctx context.Context, userID, notifType string) ([]domain.Channel, error) {
+	result, err := r.ResolveWithQuietHours(ctx, userID, notifType)
+	if err != nil {
+		return nil, err
+	}
+	return result.Channels, nil
+}
+
+// ResolveWithQuietHours возвращает расширенный результат с информацией о тихих часах.
+func (r *Resolver) ResolveWithQuietHours(ctx context.Context, userID, notifType string) (*ResolveResult, error) {
 	prefs, err := r.loadPreferences(ctx, userID)
 	if err != nil {
 		return nil, fmt.Errorf("load preferences: %w", err)
@@ -58,7 +125,19 @@ func (r *Resolver) Resolve(ctx context.Context, userID, notifType string) ([]dom
 	// Фильтровать opt-outs
 	channels = r.filterOptOuts(channels, optOuts, notifType)
 
-	return channels, nil
+	// Проверить тихие часы
+	qh, err := r.store.GetQuietHours(ctx, userID)
+	if err != nil {
+		// Не блокируем доставку при ошибке загрузки тихих часов
+		return &ResolveResult{Channels: channels}, nil
+	}
+
+	active, endTime := QuietHoursActive(qh, time.Now().UTC())
+	if active {
+		return &ResolveResult{Channels: channels, QuietHoursEnd: &endTime}, nil
+	}
+
+	return &ResolveResult{Channels: channels}, nil
 }
 
 // matchChannels находит первое совпадение по glob-паттерну.

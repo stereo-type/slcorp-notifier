@@ -51,6 +51,21 @@ func (m *mockStore) UpdateChannelStatus(_ context.Context, _ uuid.UUID, _ domain
 func (m *mockStore) GetChannelsByNotificationID(_ context.Context, _ uuid.UUID) ([]*domain.NotificationChannel, error) {
 	return nil, nil
 }
+func (m *mockStore) UpsertUserPreference(_ context.Context, _ *domain.UserPreference) error {
+	return nil
+}
+func (m *mockStore) GetPreferencesByUserID(_ context.Context, _ string) ([]*domain.UserPreference, error) {
+	return nil, nil
+}
+func (m *mockStore) UpsertQuietHours(_ context.Context, _ *domain.QuietHours) error { return nil }
+func (m *mockStore) GetQuietHours(_ context.Context, _ string) (*domain.QuietHours, error) {
+	return nil, nil
+}
+func (m *mockStore) UpsertOptOut(_ context.Context, _ *domain.OptOut) error { return nil }
+func (m *mockStore) GetOptOutsByUserID(_ context.Context, _ string) ([]*domain.OptOut, error) {
+	return nil, nil
+}
+func (m *mockStore) DeleteOptOut(_ context.Context, _, _ string) error { return nil }
 
 // --- mock dedup/resolver/producer для service ---
 
