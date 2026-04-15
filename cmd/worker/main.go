@@ -9,6 +9,10 @@ import (
 
 	"go.uber.org/zap"
 
+	"notifier/internal/core/dedup"
+	"notifier/internal/core/notification"
+	"notifier/internal/core/routing"
+	"notifier/internal/domain"
 	"notifier/internal/infra/config"
 	"notifier/internal/infra/kafka"
 	"notifier/internal/infra/telemetry"
@@ -17,6 +21,8 @@ import (
 	pushprovider "notifier/internal/provider/push"
 	smsprovider "notifier/internal/provider/sms"
 	pgstore "notifier/internal/storage/postgres"
+	redisstore "notifier/internal/storage/redis"
+	bulkworker "notifier/internal/worker/bulk"
 	emailworker "notifier/internal/worker/email"
 	pushworker "notifier/internal/worker/push"
 	smsworker "notifier/internal/worker/sms"
@@ -59,6 +65,7 @@ func run() error {
 	defer pool.Close()
 
 	store := pgstore.NewNotificationStore(pool)
+	bulkStore := pgstore.NewBulkJobStore(pool)
 
 	// Kafka producer (для DLQ)
 	dlqProducer := kafka.NewProducer(cfg.Kafka.Brokers)
@@ -94,6 +101,28 @@ func run() error {
 		registry.Register(twilioProvider, 1)
 	}
 
+	// Redis (для dedup в notification service, используется bulk worker)
+	redisClient, err := redisstore.NewClient(cfg.Redis.Addr, cfg.Redis.Password, cfg.Redis.DB)
+	if err != nil {
+		return fmt.Errorf("redis: %w", err)
+	}
+	defer redisClient.Close()
+
+	idempotencyStore := redisstore.NewIdempotencyStore(redisClient)
+	cacheStore := redisstore.NewCache(redisClient)
+
+	// Notification service (используется bulk worker)
+	deduplicator := dedup.New(idempotencyStore)
+	defaults := make([]domain.Channel, len(cfg.Defaults.Channels))
+	for i, ch := range cfg.Defaults.Channels {
+		defaults[i] = domain.Channel(ch)
+	}
+	if len(defaults) == 0 {
+		defaults = []domain.Channel{domain.ChannelEmail}
+	}
+	resolver := routing.New(store, cacheStore, defaults)
+	notifService := notification.New(store, deduplicator, resolver, dlqProducer, logger)
+
 	// Email worker
 	emailConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicEmail, cfg.Kafka.ConsumerGroup)
 	emailW := emailworker.New(emailConsumer, registry, store, dlqProducer, logger)
@@ -106,11 +135,15 @@ func run() error {
 	smsConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicSMS, cfg.Kafka.ConsumerGroup)
 	smsW := smsworker.New(smsConsumer, registry, store, dlqProducer, logger)
 
+	// Bulk worker
+	bulkConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicBulk, cfg.Kafka.ConsumerGroup)
+	bulkW := bulkworker.New(bulkConsumer, notifService, bulkStore, logger)
+
 	// Graceful shutdown
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 
-	errCh := make(chan error, 3)
+	errCh := make(chan error, 4)
 
 	go func() {
 		if err := emailW.Run(ctx); err != nil {
@@ -127,6 +160,12 @@ func run() error {
 	go func() {
 		if err := smsW.Run(ctx); err != nil {
 			errCh <- fmt.Errorf("sms worker: %w", err)
+		}
+	}()
+
+	go func() {
+		if err := bulkW.Run(ctx); err != nil {
+			errCh <- fmt.Errorf("bulk worker: %w", err)
 		}
 	}()
 

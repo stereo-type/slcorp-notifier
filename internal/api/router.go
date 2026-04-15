@@ -26,6 +26,7 @@ func NewRouter(
 	prefsHandler *handler.PreferencesHandler,
 	templateHandler *handler.TemplateHandler,
 	attachmentHandler *handler.AttachmentHandler,
+	bulkHandler *handler.BulkHandler,
 ) http.Handler {
 	r := chi.NewRouter()
 
@@ -76,6 +77,9 @@ func NewRouter(
 		r.Post("/v1/templates/{id}/preview", templateHandler.Preview)
 
 		r.Post("/v1/attachments/presign", attachmentHandler.Presign)
+
+		r.Post("/v1/notifications/bulk", bulkHandler.SendBulk)
+		r.Get("/v1/notifications/bulk/{bulk_id}", bulkHandler.GetBulkStatus)
 	})
 
 	return r

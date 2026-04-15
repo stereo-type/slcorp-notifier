@@ -31,6 +31,7 @@ import (
 	"notifier/internal/core/dedup"
 	"notifier/internal/core/notification"
 	"notifier/internal/core/routing"
+	"notifier/internal/core/scheduler"
 	coretemplate "notifier/internal/core/template"
 	"notifier/internal/domain"
 	"notifier/internal/infra/config"
@@ -98,6 +99,7 @@ func run() error {
 	store := pgstore.NewNotificationStore(pool)
 	templateStore := pgstore.NewTemplateStore(pool)
 	attachmentStore := pgstore.NewAttachmentStore(pool)
+	bulkStore := pgstore.NewBulkJobStore(pool)
 
 	// Redis
 	redisClient, err := redisstore.NewClient(cfg.Redis.Addr, cfg.Redis.Password, cfg.Redis.DB)
@@ -137,8 +139,12 @@ func run() error {
 	resolver := routing.New(store, cacheStore, defaults)
 	notifService := notification.New(store, deduplicator, resolver, kafkaProducer, logger)
 
+	// Bulk service
+	bulkService := scheduler.NewBulkService(bulkStore, kafkaProducer, logger)
+
 	// Handlers
 	notifHandler := handler.NewNotificationHandler(notifService, store)
+	bulkHandler := handler.NewBulkHandler(bulkService, bulkStore)
 	healthHandler := handler.NewHealthHandler(map[string]handler.Checker{
 		"postgres": pool,
 		"redis":    &redisChecker{redisClient},
@@ -178,7 +184,7 @@ func run() error {
 	inappW := inappworker.New(inappConsumer, inappHub, logger)
 
 	// Router
-	router := api.NewRouter(cfg.Server.APIKey, logger, metrics, notifHandler, healthHandler, wsHandler, prefsHandler, templateHandler, attachmentHandler)
+	router := api.NewRouter(cfg.Server.APIKey, logger, metrics, notifHandler, healthHandler, wsHandler, prefsHandler, templateHandler, attachmentHandler, bulkHandler)
 
 	// HTTP server
 	srv := &http.Server{
