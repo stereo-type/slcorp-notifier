@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"notifier/internal/domain"
+	outboxpkg "notifier/internal/infra/outbox"
 )
 
 type pgNotificationStore struct {
@@ -175,6 +176,56 @@ func (s *pgNotificationStore) ListScheduledNotifications(ctx context.Context, be
 		result = append(result, n)
 	}
 	return result, rows.Err()
+}
+
+func (s *pgNotificationStore) CreateNotificationBundle(ctx context.Context, n *domain.Notification, channels []*domain.NotificationChannel, events []*outboxpkg.Event) error {
+	tx, err := s.pool.Begin(ctx)
+	if err != nil {
+		return fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback(ctx) //nolint:errcheck
+
+	// Создать уведомление
+	_, err = tx.Exec(ctx, `
+		INSERT INTO notifications
+			(id, idempotency_key, user_id, type, priority, status, template_id, data, bulk_id, scheduled_at, created_at, updated_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+		ON CONFLICT (id) DO NOTHING`,
+		n.ID, nullString(n.IdempotencyKey), n.UserID, n.Type,
+		string(n.Priority), string(n.Status),
+		n.TemplateID, n.Data, n.BulkID, n.ScheduledAt,
+		n.CreatedAt, n.UpdatedAt,
+	)
+	if err != nil {
+		return fmt.Errorf("insert notification: %w", err)
+	}
+
+	// Создать каналы
+	for _, ch := range channels {
+		_, err = tx.Exec(ctx, `
+			INSERT INTO notification_channels
+				(id, notification_id, channel, status, created_at, updated_at)
+			VALUES ($1,$2,$3,$4,$5,$6)`,
+			ch.ID, ch.NotificationID, string(ch.Channel), string(ch.Status), ch.CreatedAt, ch.UpdatedAt,
+		)
+		if err != nil {
+			return fmt.Errorf("insert channel %s: %w", ch.Channel, err)
+		}
+	}
+
+	// Создать outbox-события
+	for _, e := range events {
+		_, err = tx.Exec(ctx, `
+			INSERT INTO outbox_events (id, topic, key, payload)
+			VALUES ($1,$2,$3,$4)`,
+			e.ID, e.Topic, e.Key, e.Payload,
+		)
+		if err != nil {
+			return fmt.Errorf("insert outbox event: %w", err)
+		}
+	}
+
+	return tx.Commit(ctx)
 }
 
 // --- helpers ---

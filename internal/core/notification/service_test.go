@@ -10,6 +10,7 @@ import (
 
 	"notifier/internal/core/notification"
 	"notifier/internal/domain"
+	outboxpkg "notifier/internal/infra/outbox"
 )
 
 // --- mocks ---
@@ -17,6 +18,7 @@ import (
 type mockStore struct {
 	created  []*domain.Notification
 	channels []*domain.NotificationChannel
+	events   []*outboxpkg.Event
 }
 
 func (m *mockStore) CreateNotification(_ context.Context, n *domain.Notification) error {
@@ -63,6 +65,12 @@ func (m *mockStore) DeleteOptOut(_ context.Context, _, _ string) error { return 
 func (m *mockStore) ListScheduledNotifications(_ context.Context, _ time.Time, _ int) ([]*domain.Notification, error) {
 	return nil, nil
 }
+func (m *mockStore) CreateNotificationBundle(_ context.Context, n *domain.Notification, channels []*domain.NotificationChannel, events []*outboxpkg.Event) error {
+	m.created = append(m.created, n)
+	m.channels = append(m.channels, channels...)
+	m.events = append(m.events, events...)
+	return nil
+}
 
 type mockDedup struct {
 	registered map[string]string
@@ -88,28 +96,18 @@ func (m *mockResolver) Resolve(_ context.Context, _, _ string) ([]domain.Channel
 	return m.channels, nil
 }
 
-type mockProducer struct {
-	published []string
-}
-
-func (m *mockProducer) Publish(_ context.Context, topic string, _, _ []byte) error {
-	m.published = append(m.published, topic)
-	return nil
-}
-
 // --- тесты ---
 
-func newTestService(store *mockStore, dedup *mockDedup, resolver *mockResolver, producer *mockProducer) *notification.Service {
-	return notification.New(store, dedup, resolver, producer, zap.NewNop())
+func newTestService(store *mockStore, dedup *mockDedup, resolver *mockResolver) *notification.Service {
+	return notification.New(store, dedup, resolver, zap.NewNop())
 }
 
-func TestService_Send_CreatesNotificationAndPublishes(t *testing.T) {
+func TestService_Send_CreatesNotificationAndOutboxEvents(t *testing.T) {
 	store := &mockStore{}
 	dedup := newMockDedup()
 	resolver := &mockResolver{channels: []domain.Channel{domain.ChannelEmail}}
-	producer := &mockProducer{}
 
-	svc := newTestService(store, dedup, resolver, producer)
+	svc := newTestService(store, dedup, resolver)
 
 	resp, err := svc.Send(context.Background(), &notification.SendRequest{
 		UserID:   "usr-1",
@@ -135,8 +133,9 @@ func TestService_Send_CreatesNotificationAndPublishes(t *testing.T) {
 	if len(store.channels) != 1 {
 		t.Errorf("want 1 channel record, got %d", len(store.channels))
 	}
-	if len(producer.published) != 1 {
-		t.Errorf("want 1 kafka message published, got %d", len(producer.published))
+	// Outbox event should be created instead of direct Kafka publish
+	if len(store.events) != 1 {
+		t.Errorf("want 1 outbox event, got %d", len(store.events))
 	}
 }
 
@@ -144,9 +143,8 @@ func TestService_Send_Idempotent(t *testing.T) {
 	store := &mockStore{}
 	dedup := newMockDedup()
 	resolver := &mockResolver{channels: []domain.Channel{domain.ChannelEmail}}
-	producer := &mockProducer{}
 
-	svc := newTestService(store, dedup, resolver, producer)
+	svc := newTestService(store, dedup, resolver)
 
 	req := &notification.SendRequest{
 		IdempotencyKey: "order-123-shipped",
@@ -179,9 +177,8 @@ func TestService_Send_UsesExplicitChannels(t *testing.T) {
 	store := &mockStore{}
 	dedup := newMockDedup()
 	resolver := &mockResolver{channels: []domain.Channel{domain.ChannelEmail}}
-	producer := &mockProducer{}
 
-	svc := newTestService(store, dedup, resolver, producer)
+	svc := newTestService(store, dedup, resolver)
 
 	_, err := svc.Send(context.Background(), &notification.SendRequest{
 		UserID:   "usr-1",
@@ -194,7 +191,59 @@ func TestService_Send_UsesExplicitChannels(t *testing.T) {
 		t.Fatalf("Send() error: %v", err)
 	}
 
-	if len(producer.published) != 2 {
-		t.Errorf("want 2 kafka messages (sms+push), got %d", len(producer.published))
+	if len(store.events) != 2 {
+		t.Errorf("want 2 outbox events (sms+push), got %d", len(store.events))
 	}
+}
+
+func TestService_Send_ScheduledNoOutboxEvents(t *testing.T) {
+	store := &mockStore{}
+	dedup := newMockDedup()
+	resolver := &mockResolver{channels: []domain.Channel{domain.ChannelEmail}}
+
+	svc := newTestService(store, dedup, resolver)
+
+	future := time.Now().Add(time.Hour)
+	_, err := svc.Send(context.Background(), &notification.SendRequest{
+		UserID:      "usr-1",
+		Type:        "order.shipped",
+		To:          "user@example.com",
+		BodyText:    "hello",
+		ScheduledAt: &future,
+	})
+	if err != nil {
+		t.Fatalf("Send() error: %v", err)
+	}
+
+	// Scheduled notifications must NOT produce outbox events (scheduler handles them later)
+	if len(store.events) != 0 {
+		t.Errorf("want 0 outbox events for scheduled notification, got %d", len(store.events))
+	}
+}
+
+func TestService_Send_RateLimitExceeded(t *testing.T) {
+	store := &mockStore{}
+	dedup := newMockDedup()
+	resolver := &mockResolver{channels: []domain.Channel{domain.ChannelEmail}}
+
+	svc := newTestService(store, dedup, resolver)
+	svc.WithRateLimiter(&blockingLimiter{})
+
+	_, err := svc.Send(context.Background(), &notification.SendRequest{
+		UserID:   "usr-1",
+		Type:     "order.shipped",
+		BodyText: "hello",
+	})
+	if err == nil {
+		t.Fatal("expected rate limit error, got nil")
+	}
+	if err != notification.ErrRateLimitExceeded {
+		t.Errorf("want ErrRateLimitExceeded, got %v", err)
+	}
+}
+
+type blockingLimiter struct{}
+
+func (b *blockingLimiter) Allow(_ context.Context, _ string) (bool, error) {
+	return false, nil
 }

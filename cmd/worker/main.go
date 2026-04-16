@@ -12,18 +12,19 @@ import (
 	"notifier/internal/core/dedup"
 	"notifier/internal/core/notification"
 	"notifier/internal/core/routing"
+	"notifier/internal/core/scheduler"
 	"notifier/internal/domain"
 	"notifier/internal/infra/config"
 	"notifier/internal/infra/kafka"
+	outboxpkg "notifier/internal/infra/outbox"
 	"notifier/internal/infra/telemetry"
 	"notifier/internal/provider"
 	emailprovider "notifier/internal/provider/email"
 	pushprovider "notifier/internal/provider/push"
 	smsprovider "notifier/internal/provider/sms"
+	chstore "notifier/internal/storage/clickhouse"
 	pgstore "notifier/internal/storage/postgres"
 	redisstore "notifier/internal/storage/redis"
-	"notifier/internal/core/scheduler"
-	chstore "notifier/internal/storage/clickhouse"
 	bulkworker "notifier/internal/worker/bulk"
 	emailworker "notifier/internal/worker/email"
 	pushworker "notifier/internal/worker/push"
@@ -69,9 +70,15 @@ func run() error {
 	store := pgstore.NewNotificationStore(pool)
 	bulkStore := pgstore.NewBulkJobStore(pool)
 
-	// Kafka producer (для DLQ)
+	// Kafka producer (для DLQ и outbox relay)
 	dlqProducer := kafka.NewProducer(cfg.Kafka.Brokers)
 	defer dlqProducer.Close() //nolint:errcheck
+
+	// Outbox relay (отдельный producer для outbox)
+	outboxKafkaProducer := kafka.NewProducer(cfg.Kafka.Brokers)
+	defer outboxKafkaProducer.Close() //nolint:errcheck
+	outboxStore := outboxpkg.NewStore(pool)
+	outboxRelay := outboxpkg.NewRelay(outboxStore, outboxKafkaProducer, logger)
 
 	// Metrics + providers registry с circuit breaker
 	metrics := telemetry.NewMetrics()
@@ -123,7 +130,7 @@ func run() error {
 		defaults = []domain.Channel{domain.ChannelEmail}
 	}
 	resolver := routing.New(store, cacheStore, defaults)
-	notifService := notification.New(store, deduplicator, resolver, dlqProducer, logger)
+	notifService := notification.New(store, deduplicator, resolver, logger)
 
 	// ClickHouse (опционально — аналитика)
 	var chEventWriter emailworker.EventWriter
@@ -164,7 +171,13 @@ func run() error {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 
-	errCh := make(chan error, 5)
+	errCh := make(chan error, 6)
+
+	go func() {
+		if err := outboxRelay.Run(ctx); err != nil {
+			errCh <- fmt.Errorf("outbox relay: %w", err)
+		}
+	}()
 
 	go func() {
 		if err := emailW.Run(ctx); err != nil {

@@ -11,6 +11,7 @@ import (
 
 	"notifier/internal/domain"
 	kafkamsg "notifier/internal/infra/kafka"
+	outboxpkg "notifier/internal/infra/outbox"
 	"notifier/internal/provider"
 	emailworker "notifier/internal/worker/email"
 )
@@ -92,6 +93,9 @@ func (m *mockStore) GetOptOutsByUserID(_ context.Context, _ string) ([]*domain.O
 func (m *mockStore) DeleteOptOut(_ context.Context, _, _ string) error { return nil }
 func (m *mockStore) ListScheduledNotifications(_ context.Context, _ time.Time, _ int) ([]*domain.Notification, error) {
 	return nil, nil
+}
+func (m *mockStore) CreateNotificationBundle(_ context.Context, _ *domain.Notification, _ []*domain.NotificationChannel, _ []*outboxpkg.Event) error {
+	return nil
 }
 
 type mockProducer struct{ published int }

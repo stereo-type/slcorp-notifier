@@ -14,6 +14,7 @@ import (
 	pb "notifier/internal/api/grpc/pb/notification/v1"
 	"notifier/internal/core/notification"
 	"notifier/internal/domain"
+	outboxpkg "notifier/internal/infra/outbox"
 )
 
 // --- mocks ---
@@ -68,6 +69,9 @@ func (m *mockStore) DeleteOptOut(_ context.Context, _, _ string) error { return 
 func (m *mockStore) ListScheduledNotifications(_ context.Context, _ time.Time, _ int) ([]*domain.Notification, error) {
 	return nil, nil
 }
+func (m *mockStore) CreateNotificationBundle(_ context.Context, _ *domain.Notification, _ []*domain.NotificationChannel, _ []*outboxpkg.Event) error {
+	return nil
+}
 
 type mockBulkStore struct{}
 
@@ -85,10 +89,6 @@ func (m *mockBulkStore) UpdateBulkJobStatus(_ context.Context, _ uuid.UUID, _ st
 	return nil
 }
 
-type noopProducer struct{}
-
-func (n *noopProducer) Publish(_ context.Context, _ string, _, _ []byte) error { return nil }
-
 type noopDedup struct{}
 
 func (n *noopDedup) Check(_ context.Context, _ string) (string, bool, error) { return "", false, nil }
@@ -104,10 +104,9 @@ func (n *noopResolver) Resolve(_ context.Context, _, _ string) ([]domain.Channel
 
 func newTestServer() *grpcserver.NotificationServer {
 	store := &mockStore{}
-	producer := &noopProducer{}
 	dedup := &noopDedup{}
 	resolver := &noopResolver{}
-	svc := notification.New(store, dedup, resolver, producer, zap.NewNop())
+	svc := notification.New(store, dedup, resolver, zap.NewNop())
 	return grpcserver.NewNotificationServer(svc, store, &mockBulkStore{})
 }
 

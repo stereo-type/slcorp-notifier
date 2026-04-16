@@ -40,6 +40,7 @@ import (
 	"notifier/internal/domain"
 	"notifier/internal/infra/config"
 	"notifier/internal/infra/kafka"
+	outboxpkg "notifier/internal/infra/outbox"
 	s3client "notifier/internal/infra/s3"
 	"notifier/internal/infra/telemetry"
 	"notifier/internal/provider"
@@ -78,7 +79,8 @@ func run() error {
 		return fmt.Errorf("load config: %w", err)
 	}
 
-	ctx := context.Background()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 
 	// OpenTelemetry tracer (noop если endpoint не задан)
 	shutdownTracer, err := telemetry.InitTracer(ctx, "notifier-api", cfg.Server.OtelEndpoint)
@@ -141,7 +143,11 @@ func run() error {
 	}
 
 	resolver := routing.New(store, cacheStore, defaults)
-	notifService := notification.New(store, deduplicator, resolver, kafkaProducer, logger)
+	notifService := notification.New(store, deduplicator, resolver, logger)
+
+	// Outbox relay
+	outboxStore := outboxpkg.NewStore(pool)
+	outboxRelay := outboxpkg.NewRelay(outboxStore, kafkaProducer, logger)
 
 	// Bulk service
 	bulkService := scheduler.NewBulkService(bulkStore, kafkaProducer, logger)
@@ -213,7 +219,14 @@ func run() error {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 
-	errCh := make(chan error, 2)
+	errCh := make(chan error, 3)
+
+	// Запустить outbox relay
+	go func() {
+		if err := outboxRelay.Run(ctx); err != nil {
+			errCh <- fmt.Errorf("outbox relay: %w", err)
+		}
+	}()
 
 	// Запустить in-app worker в горутине
 	go func() {

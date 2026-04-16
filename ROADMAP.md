@@ -1,5 +1,11 @@
 # Дальнейший путь развития Notification Service
 
+## Реализовано
+
+- [x] **Outbox Pattern** — атомарная запись уведомлений + outbox-событий в одной транзакции; relay публикует в Kafka
+
+
+
 > Текущее состояние: все три фазы плана завершены. Ниже — честный взгляд на то,
 > что осталось «за кадром» и куда двигаться дальше.
 
@@ -19,19 +25,18 @@ Scheduler видит только `data` и `template_id`. Если шаблон
 `template_id` для всех scheduled-уведомлений и рендерить шаблон в момент
 отправки.
 
+
+
+# ВЫБИРАЮ:  JSONB
+
 ---
 
-### 1.2 Двойная запись (Dual Write) без Outbox
+### ~~1.2 Двойная запись (Dual Write) без Outbox~~ ✅ РЕАЛИЗОВАНО
 
-**Проблема.** `notification.Service.Send` пишет в PostgreSQL, затем пишет в
-Kafka. Между этими двумя операциями может упасть процесс — уведомление
-окажется в БД со статусом `queued`, но в Kafka никогда не попадёт.
-
-**Решение.** Transactional Outbox Pattern:
-- Добавить таблицу `outbox_events`
-- В одной транзакции: INSERT в `notifications` + INSERT в `outbox_events`
-- Отдельный relay-процесс читает `outbox_events` и публикует в Kafka
-- Гарантия: at-least-once delivery вместо at-most-once
+Transactional Outbox Pattern реализован:
+- Таблица `outbox_events` (migration 000002)
+- `CreateNotificationBundle` — атомарная запись в одной транзакции
+- `outbox.Relay` — публикует в Kafka с интервалом 1 секунда
 
 ---
 

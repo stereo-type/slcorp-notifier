@@ -16,6 +16,7 @@ import (
 	"notifier/internal/api/handler"
 	"notifier/internal/core/notification"
 	"notifier/internal/domain"
+	outboxpkg "notifier/internal/infra/outbox"
 )
 
 // --- mocks для store ---
@@ -69,6 +70,9 @@ func (m *mockStore) DeleteOptOut(_ context.Context, _, _ string) error { return 
 func (m *mockStore) ListScheduledNotifications(_ context.Context, _ time.Time, _ int) ([]*domain.Notification, error) {
 	return nil, nil
 }
+func (m *mockStore) CreateNotificationBundle(_ context.Context, _ *domain.Notification, _ []*domain.NotificationChannel, _ []*outboxpkg.Event) error {
+	return nil
+}
 
 // --- mock dedup/resolver/producer для service ---
 
@@ -84,7 +88,7 @@ func (n *noop) Publish(_ context.Context, _ string, _, _ []byte) error { return 
 func newTestHandler() *handler.NotificationHandler {
 	store := &mockStore{}
 	n := &noop{}
-	svc := notification.New(store, n, n, n, zap.NewNop())
+	svc := notification.New(store, n, n, zap.NewNop())
 	return handler.NewNotificationHandler(svc, store)
 }
 

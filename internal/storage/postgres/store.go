@@ -7,6 +7,7 @@ import (
 	"github.com/google/uuid"
 
 	"notifier/internal/domain"
+	outboxpkg "notifier/internal/infra/outbox"
 )
 
 // AttachmentStore — интерфейс для работы с вложениями в PostgreSQL.
@@ -39,6 +40,10 @@ type NotificationStore interface {
 
 	// Scheduled notifications
 	ListScheduledNotifications(ctx context.Context, before time.Time, limit int) ([]*domain.Notification, error)
+
+	// CreateNotificationBundle атомарно создаёт уведомление, его каналы и outbox-события
+	// в одной PostgreSQL-транзакции.
+	CreateNotificationBundle(ctx context.Context, n *domain.Notification, channels []*domain.NotificationChannel, events []*outboxpkg.Event) error
 
 	// Preferences
 	UpsertUserPreference(ctx context.Context, p *domain.UserPreference) error

@@ -14,10 +14,14 @@ import (
 
 	"notifier/internal/domain"
 	kafkamsg "notifier/internal/infra/kafka"
+	outboxpkg "notifier/internal/infra/outbox"
 	"notifier/internal/storage/postgres"
 )
 
 const tracerName = "notifier/notification"
+
+// ErrRateLimitExceeded возвращается когда пользователь превысил частотный лимит.
+var ErrRateLimitExceeded = fmt.Errorf("rate limit exceeded")
 
 // Deduplicator проверяет и регистрирует ключи идемпотентности.
 type Deduplicator interface {
@@ -30,9 +34,9 @@ type ChannelResolver interface {
 	Resolve(ctx context.Context, userID, notifType string) ([]domain.Channel, error)
 }
 
-// KafkaProducer публикует сообщения в Kafka.
-type KafkaProducer interface {
-	Publish(ctx context.Context, topic string, key, value []byte) error
+// RateLimiter ограничивает частоту отправки уведомлений на пользователя.
+type RateLimiter interface {
+	Allow(ctx context.Context, userID string) (bool, error)
 }
 
 // SendRequest — запрос на отправку уведомления.
@@ -61,11 +65,11 @@ type SendResponse struct {
 
 // Service — основной сервис отправки уведомлений.
 type Service struct {
-	store    postgres.NotificationStore
-	dedup    Deduplicator
-	resolver ChannelResolver
-	producer KafkaProducer
-	logger   *zap.Logger
+	store       postgres.NotificationStore
+	dedup       Deduplicator
+	resolver    ChannelResolver
+	rateLimiter RateLimiter // nil — rate limiting отключён
+	logger      *zap.Logger
 }
 
 // New создаёт Service.
@@ -73,19 +77,23 @@ func New(
 	store postgres.NotificationStore,
 	dedup Deduplicator,
 	resolver ChannelResolver,
-	producer KafkaProducer,
 	logger *zap.Logger,
 ) *Service {
 	return &Service{
 		store:    store,
 		dedup:    dedup,
 		resolver: resolver,
-		producer: producer,
 		logger:   logger,
 	}
 }
 
-// Send принимает запрос, сохраняет в БД и публикует в Kafka.
+// WithRateLimiter подключает rate limiter к сервису.
+func (s *Service) WithRateLimiter(l RateLimiter) *Service {
+	s.rateLimiter = l
+	return s
+}
+
+// Send принимает запрос, атомарно сохраняет в БД и создаёт outbox-события.
 func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, error) {
 	ctx, span := otel.Tracer(tracerName).Start(ctx, "notification.Send")
 	defer span.End()
@@ -95,6 +103,17 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 		attribute.String("type", req.Type),
 		attribute.String("priority", string(req.Priority)),
 	)
+
+	// 0. Проверить rate limit
+	if s.rateLimiter != nil {
+		allowed, err := s.rateLimiter.Allow(ctx, req.UserID)
+		if err != nil {
+			s.logger.Warn("rate limiter error, fail open", zap.Error(err))
+		} else if !allowed {
+			span.SetStatus(codes.Error, "rate limit exceeded")
+			return nil, ErrRateLimitExceeded
+		}
+	}
 
 	// 1. Проверить idempotency
 	if req.IdempotencyKey != "" {
@@ -125,7 +144,7 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 		}
 	}
 
-	// 3. Создать запись в БД
+	// 3. Создать объект уведомления
 	now := time.Now().UTC()
 	notif := &domain.Notification{
 		ID:             uuid.New(),
@@ -144,15 +163,10 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 		notif.Status = domain.StatusScheduled
 	}
 
-	if err := s.store.CreateNotification(ctx, notif); err != nil {
-		span.RecordError(err)
-		span.SetStatus(codes.Error, "create notification failed")
-		return nil, fmt.Errorf("create notification: %w", err)
-	}
-
 	span.SetAttributes(attribute.String("notification_id", notif.ID.String()))
 
-	// 4. Создать записи каналов и опубликовать в Kafka
+	// 4. Создать записи каналов
+	channelRecs := make([]*domain.NotificationChannel, 0, len(channels))
 	for _, ch := range channels {
 		channelRec := &domain.NotificationChannel{
 			ID:             uuid.New(),
@@ -162,26 +176,23 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 			CreatedAt:      now,
 			UpdatedAt:      now,
 		}
-		if err := s.store.CreateNotificationChannel(ctx, channelRec); err != nil {
-			s.logger.Error("create channel record failed",
-				zap.String("channel", string(ch)),
-				zap.Error(err),
-			)
-			continue
-		}
-
-		// Публикуем только если не scheduled
-		if req.ScheduledAt == nil {
-			if err := s.publishToKafka(ctx, notif, channelRec.ID, ch, req); err != nil {
-				s.logger.Error("publish to kafka failed",
-					zap.String("channel", string(ch)),
-					zap.Error(err),
-				)
-			}
-		}
+		channelRecs = append(channelRecs, channelRec)
 	}
 
-	// 5. Зарегистрировать idempotency key
+	// 5. Собрать outbox-события (только для не-scheduled уведомлений)
+	var outboxEvents []*outboxpkg.Event
+	if req.ScheduledAt == nil {
+		outboxEvents = s.buildOutboxEvents(notif, channelRecs, req)
+	}
+
+	// 6. Атомарно сохранить всё в БД
+	if err := s.store.CreateNotificationBundle(ctx, notif, channelRecs, outboxEvents); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, "create notification bundle failed")
+		return nil, fmt.Errorf("create notification bundle: %w", err)
+	}
+
+	// 7. Зарегистрировать idempotency key
 	if req.IdempotencyKey != "" {
 		if err := s.dedup.Register(ctx, req.IdempotencyKey, notif.ID.String()); err != nil {
 			s.logger.Warn("register idempotency key failed", zap.Error(err))
@@ -193,6 +204,7 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 		zap.String("user_id", req.UserID),
 		zap.String("type", req.Type),
 		zap.Int("channels", len(channels)),
+		zap.Int("outbox_events", len(outboxEvents)),
 	)
 
 	return &SendResponse{
@@ -202,38 +214,55 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 	}, nil
 }
 
-func (s *Service) publishToKafka(ctx context.Context, notif *domain.Notification, _ uuid.UUID, ch domain.Channel, req *SendRequest) error {
-	topic := channelToTopic(ch)
-	if topic == "" {
-		return fmt.Errorf("unknown channel: %s", ch)
-	}
+// buildOutboxEvents создаёт outbox-события для каждого канала уведомления.
+func (s *Service) buildOutboxEvents(notif *domain.Notification, channels []*domain.NotificationChannel, req *SendRequest) []*outboxpkg.Event {
+	events := make([]*outboxpkg.Event, 0, len(channels))
+	for _, ch := range channels {
+		topic := channelToTopic(ch.Channel)
+		if topic == "" {
+			s.logger.Warn("unknown channel, skipping outbox event",
+				zap.String("channel", string(ch.Channel)),
+			)
+			continue
+		}
 
-	msg := kafkamsg.Message{
-		NotificationID: notif.ID.String(),
-		UserID:         notif.UserID,
-		Channel:        string(ch),
-		Priority:       string(notif.Priority),
-		To:             req.To,
-		Subject:        req.Subject,
-		BodyHTML:       req.BodyHTML,
-		BodyText:       req.BodyText,
-		Metadata: kafkamsg.Metadata{
-			Type:        notif.Type,
-			Attempt:     1,
-			MaxAttempts: 3,
-		},
-		CreatedAt: notif.CreatedAt,
-	}
-	if req.TemplateID != nil {
-		msg.Metadata.TemplateID = req.TemplateID.String()
-	}
+		msg := kafkamsg.Message{
+			NotificationID: notif.ID.String(),
+			UserID:         notif.UserID,
+			Channel:        string(ch.Channel),
+			Priority:       string(notif.Priority),
+			To:             req.To,
+			Subject:        req.Subject,
+			BodyHTML:       req.BodyHTML,
+			BodyText:       req.BodyText,
+			Metadata: kafkamsg.Metadata{
+				Type:        notif.Type,
+				Attempt:     1,
+				MaxAttempts: 3,
+			},
+			CreatedAt: notif.CreatedAt,
+		}
+		if req.TemplateID != nil {
+			msg.Metadata.TemplateID = req.TemplateID.String()
+		}
 
-	value, err := json.Marshal(msg)
-	if err != nil {
-		return fmt.Errorf("marshal kafka message: %w", err)
-	}
+		value, err := json.Marshal(msg)
+		if err != nil {
+			s.logger.Error("marshal outbox event payload",
+				zap.String("channel", string(ch.Channel)),
+				zap.Error(err),
+			)
+			continue
+		}
 
-	return s.producer.Publish(ctx, topic, []byte(notif.UserID), value)
+		events = append(events, &outboxpkg.Event{
+			ID:      uuid.New(),
+			Topic:   topic,
+			Key:     notif.UserID,
+			Payload: value,
+		})
+	}
+	return events
 }
 
 func channelToTopic(ch domain.Channel) string {
