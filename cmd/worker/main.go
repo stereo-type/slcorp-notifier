@@ -22,6 +22,7 @@ import (
 	smsprovider "notifier/internal/provider/sms"
 	pgstore "notifier/internal/storage/postgres"
 	redisstore "notifier/internal/storage/redis"
+	"notifier/internal/core/scheduler"
 	bulkworker "notifier/internal/worker/bulk"
 	emailworker "notifier/internal/worker/email"
 	pushworker "notifier/internal/worker/push"
@@ -139,11 +140,14 @@ func run() error {
 	bulkConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicBulk, cfg.Kafka.ConsumerGroup)
 	bulkW := bulkworker.New(bulkConsumer, notifService, bulkStore, logger)
 
+	// Scheduler (отложенная отправка)
+	sched := scheduler.New(store, dlqProducer, logger)
+
 	// Graceful shutdown
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 
-	errCh := make(chan error, 4)
+	errCh := make(chan error, 5)
 
 	go func() {
 		if err := emailW.Run(ctx); err != nil {
@@ -166,6 +170,12 @@ func run() error {
 	go func() {
 		if err := bulkW.Run(ctx); err != nil {
 			errCh <- fmt.Errorf("bulk worker: %w", err)
+		}
+	}()
+
+	go func() {
+		if err := sched.Run(ctx); err != nil {
+			errCh <- fmt.Errorf("scheduler: %w", err)
 		}
 	}()
 

@@ -564,27 +564,24 @@
 
 ### Задача 3.1 — Bulk рассылки
 
-- [ ] `internal/core/scheduler/bulk_service.go` — метод `CreateBulkJob`, создаёт запись в `bulk_jobs`, публикует в `notifications.bulk`
-- [ ] `internal/worker/bulk/worker.go` — читает `notifications.bulk`:
-  - Для каждого получателя: resolve channels → render template → CreateNotification → publish в channel topics
-  - Обработка пачками (`batch_size=500`), пауза 100ms между пачками
-  - При > 10% ошибок → статус `failed`, обновить `bulk_jobs`
-- [ ] `internal/api/handler/notification.go` — добавить `POST /v1/notifications/bulk`
-- [ ] `GET /v1/notifications/bulk/{bulk_id}` — статус bulk job
-- [ ] Тесты: fan-out 10 получателей → 10 записей в `notifications`
-- [ ] Коммит: `feat: add bulk notifications`
+- [x] `internal/core/scheduler/bulk_service.go` — метод `CreateBulkJob`, создаёт запись в `bulk_jobs`, публикует в `notifications.bulk`
+- [x] `internal/worker/bulk/worker.go` — fan-out в 500-batch, 100ms пауза, >10% ошибок → failed
+- [x] `internal/api/handler/bulk.go` — `POST /v1/notifications/bulk`
+- [x] `GET /v1/notifications/bulk/{bulk_id}` — статус bulk job
+- [x] Тесты: 10 получателей → 10 Send вызовов
+- [x] Коммит: `feat: add bulk notifications`
 
 ---
 
 ### Задача 3.2 — Scheduler (отложенная отправка)
 
-- [ ] `internal/core/scheduler/scheduler.go` — горутина-тикер каждые 30 секунд:
+- [x] `internal/core/scheduler/scheduler.go` — горутина-тикер каждые 30 секунд:
   - SELECT из `notifications` WHERE `status='scheduled'` AND `scheduled_at <= NOW()`
   - Publish в соответствующие Kafka топики
   - UPDATE статус → `queued`
-- [ ] Запустить scheduler в `cmd/worker/main.go`
-- [ ] Тест: создать scheduled notification на +1 минуту → дождаться → проверить статус
-- [ ] Коммит: `feat: add notification scheduler`
+- [x] Запустить scheduler в `cmd/worker/main.go`
+- [x] Тест: создать scheduled notification на +1 минуту → дождаться → проверить статус
+- [x] Коммит: `feat: add notification scheduler`
 
 ---
 

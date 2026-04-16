@@ -152,6 +152,31 @@ func (s *pgNotificationStore) GetChannelsByNotificationID(ctx context.Context, n
 	return result, rows.Err()
 }
 
+func (s *pgNotificationStore) ListScheduledNotifications(ctx context.Context, before time.Time, limit int) ([]*domain.Notification, error) {
+	rows, err := s.pool.Query(ctx, `
+		SELECT id, idempotency_key, user_id, type, priority, status, template_id, data, bulk_id, scheduled_at, created_at, updated_at
+		FROM notifications
+		WHERE status = 'scheduled' AND scheduled_at <= $1
+		ORDER BY scheduled_at ASC
+		LIMIT $2`,
+		before, limit,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("list scheduled: %w", err)
+	}
+	defer rows.Close()
+
+	var result []*domain.Notification
+	for rows.Next() {
+		n, err := scanNotification(rows)
+		if err != nil {
+			return nil, err
+		}
+		result = append(result, n)
+	}
+	return result, rows.Err()
+}
+
 // --- helpers ---
 
 type scannable interface {

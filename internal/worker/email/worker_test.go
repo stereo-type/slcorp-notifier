@@ -90,6 +90,9 @@ func (m *mockStore) GetOptOutsByUserID(_ context.Context, _ string) ([]*domain.O
 	return nil, nil
 }
 func (m *mockStore) DeleteOptOut(_ context.Context, _, _ string) error { return nil }
+func (m *mockStore) ListScheduledNotifications(_ context.Context, _ time.Time, _ int) ([]*domain.Notification, error) {
+	return nil, nil
+}
 
 type mockProducer struct{ published int }
 

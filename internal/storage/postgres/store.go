@@ -37,6 +37,9 @@ type NotificationStore interface {
 	UpdateChannelStatus(ctx context.Context, id uuid.UUID, status domain.Status, provider, externalID, errMsg string) error
 	GetChannelsByNotificationID(ctx context.Context, notificationID uuid.UUID) ([]*domain.NotificationChannel, error)
 
+	// Scheduled notifications
+	ListScheduledNotifications(ctx context.Context, before time.Time, limit int) ([]*domain.Notification, error)
+
 	// Preferences
 	UpsertUserPreference(ctx context.Context, p *domain.UserPreference) error
 	GetPreferencesByUserID(ctx context.Context, userID string) ([]*domain.UserPreference, error)
