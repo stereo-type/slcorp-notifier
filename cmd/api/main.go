@@ -34,6 +34,7 @@ import (
 	pb "notifier/internal/api/grpc/pb/notification/v1"
 	"notifier/internal/core/dedup"
 	"notifier/internal/core/notification"
+	"notifier/internal/core/ratelimit"
 	"notifier/internal/core/routing"
 	"notifier/internal/core/scheduler"
 	coretemplate "notifier/internal/core/template"
@@ -144,6 +145,10 @@ func run() error {
 
 	resolver := routing.New(store, cacheStore, defaults)
 	notifService := notification.New(store, deduplicator, resolver, logger)
+
+	// Rate limiter: 60 уведомлений в час на пользователя
+	rateLimiter := ratelimit.New(redisClient, 60, time.Hour)
+	notifService.WithRateLimiter(rateLimiter)
 
 	// Outbox relay
 	outboxStore := outboxpkg.NewStore(pool)

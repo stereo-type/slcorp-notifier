@@ -2,6 +2,7 @@ package handler
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"time"
@@ -88,6 +89,10 @@ func (h *NotificationHandler) Send(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := h.service.Send(r.Context(), svcReq)
 	if err != nil {
+		if errors.Is(err, notification.ErrRateLimitExceeded) {
+			writeError(w, http.StatusTooManyRequests, "rate limit exceeded")
+			return
+		}
 		writeError(w, http.StatusInternalServerError, "send failed")
 		return
 	}

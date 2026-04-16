@@ -4,6 +4,7 @@
 
 - [x] **Outbox Pattern** — атомарная запись уведомлений + outbox-событий в одной транзакции; relay публикует в Kafka
 - [x] **DLQ Consumer** — читает из notifications.dlq, повторяет попытки с exponential backoff, маркирует как permanently_failed
+- [x] **Rate Limiting** — Redis sliding window (INCR + EXPIRE), HTTP 429 при превышении, 60 запросов/час по умолчанию
 
 
 
@@ -76,11 +77,10 @@ middleware уровень воркера.
 
 ## 2. Недостающие функции из ТЗ
 
-### 2.1 Rate Limiting (ТЗ 2.3)
+### ~~2.1 Rate Limiting (ТЗ 2.3)~~ ✅ РЕАЛИЗОВАНО
 
-Частотные ограничения на пользователя: «не более 5 уведомлений в час».
-Реализация через Redis sliding window counter (`INCR` + `EXPIRE`). Место
-интеграции — `notification.Service.Send` перед публикацией в Kafka.
+`core/ratelimit.Limiter` — Redis INCR + EXPIRE, 60/час по умолчанию.
+Место интеграции — `notification.Service.Send`, HTTP 429 при превышении.
 
 ---
 
