@@ -1,0 +1,59 @@
+syntax = "proto3";
+
+package notification.v1;
+
+option go_package = "notifier/internal/api/grpc/pb";
+
+import "google/protobuf/timestamp.proto";
+
+// NotificationService предоставляет gRPC API для отправки уведомлений.
+service NotificationService {
+  // SendNotification отправляет одиночное уведомление.
+  rpc SendNotification(SendNotificationRequest) returns (SendNotificationResponse);
+  // GetNotification возвращает статус уведомления по ID.
+  rpc GetNotification(GetNotificationRequest) returns (GetNotificationResponse);
+  // GetBulkStatus возвращает статус bulk задания.
+  rpc GetBulkStatus(GetBulkStatusRequest) returns (GetBulkStatusResponse);
+}
+
+message SendNotificationRequest {
+  string user_id         = 1;
+  string type            = 2;
+  string priority        = 3;
+  repeated string channels = 4;
+  string idempotency_key = 5;
+  string to              = 6;
+  string subject         = 7;
+  string body_html       = 8;
+  string body_text       = 9;
+}
+
+message SendNotificationResponse {
+  string notification_id = 1;
+  string status          = 2;
+  repeated string channels = 3;
+}
+
+message GetNotificationRequest {
+  string notification_id = 1;
+}
+
+message GetNotificationResponse {
+  string notification_id   = 1;
+  string user_id           = 2;
+  string type              = 3;
+  string status            = 4;
+  google.protobuf.Timestamp created_at = 5;
+}
+
+message GetBulkStatusRequest {
+  string bulk_id = 1;
+}
+
+message GetBulkStatusResponse {
+  string bulk_id   = 1;
+  string status    = 2;
+  int32  total     = 3;
+  int32  sent      = 4;
+  int32  failed    = 5;
+}

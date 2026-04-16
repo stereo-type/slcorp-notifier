@@ -17,6 +17,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -25,9 +26,12 @@ import (
 
 	goredis "github.com/redis/go-redis/v9"
 	"go.uber.org/zap"
+	"google.golang.org/grpc"
 
 	"notifier/internal/api"
 	"notifier/internal/api/handler"
+	grpcserver "notifier/internal/api/grpc"
+	pb "notifier/internal/api/grpc/pb/notification/v1"
 	"notifier/internal/core/dedup"
 	"notifier/internal/core/notification"
 	"notifier/internal/core/routing"
@@ -194,11 +198,22 @@ func run() error {
 		WriteTimeout: cfg.Server.WriteTimeout,
 	}
 
+	// gRPC server
+	grpcSrv := grpc.NewServer()
+	notifGRPCServer := grpcserver.NewNotificationServer(notifService, store, bulkStore)
+	pb.RegisterNotificationServiceServer(grpcSrv, notifGRPCServer)
+
+	grpcPort := cfg.Server.GRPCPort
+	if grpcPort == 0 {
+		grpcPort = 9090
+	}
+	grpcAddr := fmt.Sprintf(":%d", grpcPort)
+
 	// Graceful shutdown
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 
-	errCh := make(chan error, 1)
+	errCh := make(chan error, 2)
 
 	// Запустить in-app worker в горутине
 	go func() {
@@ -214,12 +229,26 @@ func run() error {
 		}
 	}()
 
+	go func() {
+		lis, err := net.Listen("tcp", grpcAddr)
+		if err != nil {
+			errCh <- fmt.Errorf("grpc listen: %w", err)
+			return
+		}
+		logger.Info("grpc server starting", zap.String("addr", grpcAddr))
+		if err := grpcSrv.Serve(lis); err != nil {
+			logger.Error("grpc server error", zap.Error(err))
+		}
+	}()
+
 	select {
 	case <-stop:
 		logger.Info("shutting down")
 	case err := <-errCh:
 		logger.Error("worker error", zap.Error(err))
 	}
+
+	grpcSrv.GracefulStop()
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

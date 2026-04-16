@@ -602,12 +602,12 @@
 
 **Файлы:** `proto/`, `internal/api/grpc/`
 
-- [ ] `proto/notification/v1/notification.proto` — описать сервис: `SendNotification`, `GetNotification`, `GetBulkStatus`
-- [ ] Сгенерировать Go-код: `protoc --go_out=. --go-grpc_out=.`
-- [ ] `internal/api/grpc/server.go` — реализация gRPC сервера, вызывает те же core-сервисы что и REST
-- [ ] Добавить gRPC порт (9090) в `cmd/api/main.go` (запускать параллельно с HTTP)
-- [ ] Тест через `grpcurl` или `google.golang.org/grpc/test`
-- [ ] Коммит: `feat: add grpc endpoint`
+- [x] `proto/notification/v1/notification.proto` — описать сервис: `SendNotification`, `GetNotification`, `GetBulkStatus`
+- [x] Сгенерировать Go-код: `protoc --go_out=. --go-grpc_out=.`
+- [x] `internal/api/grpc/server.go` — реализация gRPC сервера, вызывает те же core-сервисы что и REST
+- [x] Добавить gRPC порт (9090) в `cmd/api/main.go` (запускать параллельно с HTTP)
+- [x] Тест через `grpcurl` или `google.golang.org/grpc/test`
+- [x] Коммит: `feat: add grpc endpoint`
 
 ---
 
