@@ -5,6 +5,7 @@
 - [x] **Outbox Pattern** — атомарная запись уведомлений + outbox-событий в одной транзакции; relay публикует в Kafka
 - [x] **DLQ Consumer** — читает из notifications.dlq, повторяет попытки с exponential backoff, маркирует как permanently_failed
 - [x] **Rate Limiting** — Redis sliding window (INCR + EXPIRE), HTTP 429 при превышении, 60 запросов/час по умолчанию
+- [x] **ClickHouse analytics для SMS и Push** — EventWriter + writeEvent по образцу email worker
 
 
 
@@ -42,11 +43,10 @@ Transactional Outbox Pattern реализован:
 
 ---
 
-### 1.3 ClickHouse события только в email-воркере
+### ~~1.3 ClickHouse события только в email-воркере~~ ✅ РЕАЛИЗОВАНО
 
-SMS и Push воркеры не пишут аналитику. Нужно либо добавить `EventWriter` в
-`sms/worker.go` и `push/worker.go`, либо вынести запись событий в общий
-middleware уровень воркера.
+`EventWriter` + `WithEventWriter` + `writeEvent` добавлены в `sms/worker.go`
+и `push/worker.go`. Оба воркера пишут события delivered/failed в ClickHouse.
 
 ---
 

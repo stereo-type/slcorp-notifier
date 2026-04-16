@@ -13,6 +13,7 @@ import (
 	"notifier/internal/domain"
 	kafkamsg "notifier/internal/infra/kafka"
 	"notifier/internal/provider"
+	chstore "notifier/internal/storage/clickhouse"
 	"notifier/internal/storage/postgres"
 )
 
@@ -26,15 +27,21 @@ type KafkaProducer interface {
 	Publish(ctx context.Context, topic string, key, value []byte) error
 }
 
+// EventWriter записывает аналитические события.
+type EventWriter interface {
+	WriteEvent(ctx context.Context, event chstore.NotificationEvent) error
+}
+
 // PushWorker читает из notifications.push и отправляет через FCM/APNs.
 //
 //nolint:revive
 type PushWorker struct {
-	consumer KafkaConsumer
-	registry *provider.Registry
-	store    postgres.NotificationStore
-	producer KafkaProducer
-	logger   *zap.Logger
+	consumer    KafkaConsumer
+	registry    *provider.Registry
+	store       postgres.NotificationStore
+	producer    KafkaProducer
+	eventWriter EventWriter // nil — аналитика отключена
+	logger      *zap.Logger
 }
 
 // New создаёт PushWorker.
@@ -52,6 +59,12 @@ func New(
 		producer: producer,
 		logger:   logger,
 	}
+}
+
+// WithEventWriter подключает запись аналитических событий.
+func (w *PushWorker) WithEventWriter(ew EventWriter) *PushWorker {
+	w.eventWriter = ew
+	return w
 }
 
 // Run запускает цикл обработки сообщений.
@@ -92,6 +105,7 @@ func (w *PushWorker) handle(ctx context.Context, msg kafkamsg.ConsumedMessage) e
 		}
 
 		_ = w.store.UpdateChannelStatus(ctx, channelID, domain.StatusDelivered, p.Name(), extID, "")
+		w.writeEvent(ctx, &km, p.Name(), "delivered")
 		w.logger.Info("push delivered",
 			zap.String("notification_id", km.NotificationID),
 			zap.String("provider", p.Name()),
@@ -100,9 +114,30 @@ func (w *PushWorker) handle(ctx context.Context, msg kafkamsg.ConsumedMessage) e
 	}
 
 	_ = w.store.UpdateChannelStatus(ctx, channelID, domain.StatusFailed, "", "", fmt.Sprintf("%v", lastErr))
+	w.writeEvent(ctx, &km, "", "failed")
 	_ = w.producer.Publish(ctx, kafkamsg.TopicDLQ, []byte(km.UserID), msg.Value)
 	w.logger.Error("all push providers failed", zap.String("notification_id", km.NotificationID), zap.Error(lastErr))
 	return lastErr
+}
+
+func (w *PushWorker) writeEvent(ctx context.Context, km *kafkamsg.Message, providerName, status string) {
+	if w.eventWriter == nil {
+		return
+	}
+	event := chstore.NotificationEvent{
+		EventTime:      time.Now().UTC(),
+		NotificationID: km.NotificationID,
+		UserID:         km.UserID,
+		Type:           km.Metadata.Type,
+		Channel:        km.Channel,
+		Provider:       providerName,
+		Status:         status,
+	}
+	go func() {
+		if err := w.eventWriter.WriteEvent(context.Background(), event); err != nil {
+			w.logger.Warn("clickhouse write event failed", zap.Error(err))
+		}
+	}()
 }
 
 // sendWithRetry пытается отправить maxAttempts раз с exponential backoff.

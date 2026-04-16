@@ -134,14 +134,14 @@ func run() error {
 	notifService := notification.New(store, deduplicator, resolver, logger)
 
 	// ClickHouse (опционально — аналитика)
-	var chEventWriter emailworker.EventWriter
+	var chWriter *chstore.Writer
 	if cfg.ClickHouse.Addr != "" {
 		chConn, err := chstore.NewClient(ctx, cfg.ClickHouse.Addr, cfg.ClickHouse.Database, cfg.ClickHouse.Username, cfg.ClickHouse.Password)
 		if err != nil {
 			logger.Warn("clickhouse init failed, analytics disabled", zap.Error(err))
 		} else {
 			defer chConn.Close() //nolint:errcheck
-			chEventWriter = chstore.NewWriter(chConn)
+			chWriter = chstore.NewWriter(chConn)
 			logger.Info("clickhouse analytics enabled", zap.String("addr", cfg.ClickHouse.Addr))
 		}
 	}
@@ -149,17 +149,23 @@ func run() error {
 	// Email worker
 	emailConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicEmail, cfg.Kafka.ConsumerGroup)
 	emailW := emailworker.New(emailConsumer, registry, store, dlqProducer, logger)
-	if chEventWriter != nil {
-		emailW.WithEventWriter(chEventWriter)
+	if chWriter != nil {
+		emailW.WithEventWriter(chWriter)
 	}
 
 	// Push worker
 	pushConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicPush, cfg.Kafka.ConsumerGroup)
 	pushW := pushworker.New(pushConsumer, registry, store, dlqProducer, logger)
+	if chWriter != nil {
+		pushW.WithEventWriter(chWriter)
+	}
 
 	// SMS worker
 	smsConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicSMS, cfg.Kafka.ConsumerGroup)
 	smsW := smsworker.New(smsConsumer, registry, store, dlqProducer, logger)
+	if chWriter != nil {
+		smsW.WithEventWriter(chWriter)
+	}
 
 	// DLQ worker
 	dlqConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicDLQ, cfg.Kafka.ConsumerGroup+"-dlq")
