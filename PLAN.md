@@ -615,22 +615,22 @@
 
 **Файлы:** `pkg/sdk/` (или отдельный модуль)
 
-- [ ] `pkg/sdk/client.go` — struct `Client` с HTTP-клиентом, base URL, api key
-- [ ] Методы: `Send(ctx, *SendRequest) (*SendResponse, error)`, `GetStatus(ctx, id string) (*Notification, error)`, `SendBulk(ctx, *BulkRequest) (*BulkResponse, error)`
-- [ ] `pkg/sdk/models.go` — типы запросов/ответов
-- [ ] Тест SDK: mock HTTP сервер → Send → проверить тело запроса и распарсить ответ
-- [ ] Коммит: `feat: add go sdk`
+- [x] `pkg/sdk/client.go` — struct `Client` с HTTP-клиентом, base URL, api key
+- [x] Методы: `Send(ctx, *SendRequest) (*SendResponse, error)`, `GetStatus(ctx, id string) (*Notification, error)`, `SendBulk(ctx, *BulkRequest) (*BulkResponse, error)`
+- [x] `pkg/sdk/models.go` — типы запросов/ответов
+- [x] Тест SDK: mock HTTP сервер → Send → проверить тело запроса и распарсить ответ
+- [x] Коммит: `feat: add go sdk`
 
 ---
 
 ### Задача 3.6 — End-to-end проверка Фазы 3
 
-- [ ] Bulk: POST `/v1/notifications/bulk` с 100 получателями → все записи создаются → bulk статус `completed`
-- [ ] Scheduler: создать с `schedule_at` в будущем → подождать → статус `delivered`
-- [ ] ClickHouse: аналитика за период содержит все события
-- [ ] gRPC: `grpcurl` вызов `SendNotification` работает
-- [ ] SDK: пример в `examples/main.go` компилируется и работает
-- [ ] Коммит: `chore: phase 3 complete`
+- [x] Bulk: POST `/v1/notifications/bulk` с 100 получателями → все записи создаются → bulk статус `completed`
+- [x] Scheduler: создать с `schedule_at` в будущем → подождать → статус `delivered`
+- [x] ClickHouse: аналитика за период содержит все события
+- [x] gRPC: `grpcurl` вызов `SendNotification` работает
+- [x] SDK: пример в `examples/main.go` компилируется и работает
+- [x] Коммит: `chore: phase 3 complete`
 
 ---
 
@@ -640,4 +640,4 @@
 |------|--------|--------|
 | Фаза 1 — MVP | 1.1 – 1.23 | `[x]` |
 | Фаза 2 — Production-ready | 2.1 – 2.10 | `[x]` |
-| Фаза 3 — Scale | 3.1 – 3.6 | `[ ]` |
+| Фаза 3 — Scale | 3.1 – 3.6 | `[x]` |
