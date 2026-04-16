@@ -3,6 +3,7 @@
 ## Реализовано
 
 - [x] **Outbox Pattern** — атомарная запись уведомлений + outbox-событий в одной транзакции; relay публикует в Kafka
+- [x] **DLQ Consumer** — читает из notifications.dlq, повторяет попытки с exponential backoff, маркирует как permanently_failed
 
 
 
@@ -57,12 +58,12 @@ middleware уровень воркера.
 
 ---
 
-### 1.5 DLQ без консьюмера
+### ~~1.5 DLQ без консьюмера~~ ✅ РЕАЛИЗОВАНО
 
-Сообщения в `notifications.dlq` попадают, но никто их не читает. Нужен
-DLQ-воркер с логикой:
-- N попыток повторной отправки с экспоненциальным backoff
-- При исчерпании попыток — алерт + запись в БД как `permanently_failed`
+`worker/dlq` реализован:
+- N попыток повторной отправки с exponential backoff
+- При исчерпании попыток — статус `permanently_failed`
+- Добавлен `StatusPermanentlyFailed` в domain
 
 ---
 

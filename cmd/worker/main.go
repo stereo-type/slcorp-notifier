@@ -26,6 +26,7 @@ import (
 	pgstore "notifier/internal/storage/postgres"
 	redisstore "notifier/internal/storage/redis"
 	bulkworker "notifier/internal/worker/bulk"
+	dlqworker "notifier/internal/worker/dlq"
 	emailworker "notifier/internal/worker/email"
 	pushworker "notifier/internal/worker/push"
 	smsworker "notifier/internal/worker/sms"
@@ -160,6 +161,10 @@ func run() error {
 	smsConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicSMS, cfg.Kafka.ConsumerGroup)
 	smsW := smsworker.New(smsConsumer, registry, store, dlqProducer, logger)
 
+	// DLQ worker
+	dlqConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicDLQ, cfg.Kafka.ConsumerGroup+"-dlq")
+	dlqW := dlqworker.New(dlqConsumer, registry, store, logger)
+
 	// Bulk worker
 	bulkConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicBulk, cfg.Kafka.ConsumerGroup)
 	bulkW := bulkworker.New(bulkConsumer, notifService, bulkStore, logger)
@@ -171,7 +176,7 @@ func run() error {
 	stop := make(chan os.Signal, 1)
 	signal.Notify(stop, syscall.SIGTERM, syscall.SIGINT)
 
-	errCh := make(chan error, 6)
+	errCh := make(chan error, 7)
 
 	go func() {
 		if err := outboxRelay.Run(ctx); err != nil {
@@ -206,6 +211,12 @@ func run() error {
 	go func() {
 		if err := sched.Run(ctx); err != nil {
 			errCh <- fmt.Errorf("scheduler: %w", err)
+		}
+	}()
+
+	go func() {
+		if err := dlqW.Run(ctx); err != nil {
+			errCh <- fmt.Errorf("dlq worker: %w", err)
 		}
 	}()
 
