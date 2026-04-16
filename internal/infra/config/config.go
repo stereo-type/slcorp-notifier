@@ -3,13 +3,14 @@ package config
 import "time"
 
 type Config struct {
-	Server    ServerConfig
-	Postgres  PostgresConfig
-	Redis     RedisConfig
-	Kafka     KafkaConfig
-	S3        S3Config
-	Providers ProvidersConfig
-	Defaults  DefaultsConfig
+	Server     ServerConfig
+	Postgres   PostgresConfig
+	Redis      RedisConfig
+	Kafka      KafkaConfig
+	S3         S3Config
+	ClickHouse ClickHouseConfig
+	Providers  ProvidersConfig
+	Defaults   DefaultsConfig
 }
 
 type ServerConfig struct {
@@ -91,6 +92,13 @@ type PushProvidersConfig struct {
 
 type FCMConfig struct {
 	CredentialsFile string `mapstructure:"credentials_file"`
+}
+
+type ClickHouseConfig struct {
+	Addr     string `mapstructure:"addr"`     // host:port (native, default 9000)
+	Database string `mapstructure:"database"`
+	Username string `mapstructure:"username"`
+	Password string `mapstructure:"password"`
 }
 
 type DefaultsConfig struct {

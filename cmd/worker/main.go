@@ -23,6 +23,7 @@ import (
 	pgstore "notifier/internal/storage/postgres"
 	redisstore "notifier/internal/storage/redis"
 	"notifier/internal/core/scheduler"
+	chstore "notifier/internal/storage/clickhouse"
 	bulkworker "notifier/internal/worker/bulk"
 	emailworker "notifier/internal/worker/email"
 	pushworker "notifier/internal/worker/push"
@@ -124,9 +125,25 @@ func run() error {
 	resolver := routing.New(store, cacheStore, defaults)
 	notifService := notification.New(store, deduplicator, resolver, dlqProducer, logger)
 
+	// ClickHouse (опционально — аналитика)
+	var chEventWriter emailworker.EventWriter
+	if cfg.ClickHouse.Addr != "" {
+		chConn, err := chstore.NewClient(ctx, cfg.ClickHouse.Addr, cfg.ClickHouse.Database, cfg.ClickHouse.Username, cfg.ClickHouse.Password)
+		if err != nil {
+			logger.Warn("clickhouse init failed, analytics disabled", zap.Error(err))
+		} else {
+			defer chConn.Close() //nolint:errcheck
+			chEventWriter = chstore.NewWriter(chConn)
+			logger.Info("clickhouse analytics enabled", zap.String("addr", cfg.ClickHouse.Addr))
+		}
+	}
+
 	// Email worker
 	emailConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicEmail, cfg.Kafka.ConsumerGroup)
 	emailW := emailworker.New(emailConsumer, registry, store, dlqProducer, logger)
+	if chEventWriter != nil {
+		emailW.WithEventWriter(chEventWriter)
+	}
 
 	// Push worker
 	pushConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicPush, cfg.Kafka.ConsumerGroup)

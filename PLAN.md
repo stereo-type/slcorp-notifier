@@ -587,14 +587,14 @@
 
 ### Задача 3.3 — ClickHouse аналитика
 
-- [ ] Добавить зависимость `ClickHouse/clickhouse-go/v2`
-- [ ] `internal/storage/clickhouse/client.go` — инициализация ClickHouse клиента
-- [ ] Миграция: создать таблицу `notification_events` (схема из ТЗ раздел 10)
-- [ ] `internal/storage/clickhouse/writer.go` — метод `WriteEvent(ctx, event)` батч-записью
-- [ ] Воркеры: после обновления статуса → async запись события в ClickHouse
-- [ ] Добавить ClickHouse в `docker-compose.yml`
-- [ ] Тест: после 5 уведомлений → SELECT COUNT(*) из ClickHouse = 5
-- [ ] Коммит: `feat: add clickhouse analytics`
+- [x] Добавить зависимость `ClickHouse/clickhouse-go/v2`
+- [x] `internal/storage/clickhouse/client.go` — инициализация ClickHouse клиента
+- [x] Миграция: создать таблицу `notification_events` (схема из ТЗ раздел 10)
+- [x] `internal/storage/clickhouse/writer.go` — метод `WriteEvent(ctx, event)` батч-записью
+- [x] Воркеры: после обновления статуса → async запись события в ClickHouse
+- [x] Добавить ClickHouse в `docker-compose.yml`
+- [x] Тест: после 5 уведомлений → SELECT COUNT(*) из ClickHouse = 5
+- [x] Коммит: `feat: add clickhouse analytics`
 
 ---
 

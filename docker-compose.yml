@@ -113,7 +113,28 @@ services:
       COLLECTOR_OTLP_ENABLED: "true"
     restart: unless-stopped
 
+  clickhouse:
+    image: clickhouse/clickhouse-server:24-alpine
+    container_name: notifier_clickhouse
+    ports:
+      - "9009:9000"   # ClickHouse native port
+      - "8123:8123"   # HTTP interface
+    environment:
+      CLICKHOUSE_DB: analytics
+      CLICKHOUSE_USER: notifier
+      CLICKHOUSE_PASSWORD: notifier
+      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
+    volumes:
+      - clickhouse_data:/var/lib/clickhouse
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --query 'SELECT 1'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
 volumes:
   postgres_data:
   redis_data:
   minio_data:
+  clickhouse_data:
