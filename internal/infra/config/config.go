@@ -18,7 +18,9 @@ type ServerConfig struct {
 	GRPCPort     int           `mapstructure:"grpc_port"`
 	ReadTimeout  time.Duration `mapstructure:"read_timeout"`
 	WriteTimeout time.Duration `mapstructure:"write_timeout"`
-	APIKey       string        `mapstructure:"api_key"`
+	JWTSecret    string        `mapstructure:"jwt_secret"`
+	JWTExpiry    time.Duration `mapstructure:"jwt_expiry"`
+	AdminKey     string        `mapstructure:"admin_key"`
 	OtelEndpoint string        `mapstructure:"otel_endpoint"` // OTLP gRPC endpoint (e.g. localhost:4317), пустой = трейсинг отключён
 }
 
