@@ -1,55 +1,94 @@
 package middleware_test
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
+	"github.com/stretchr/testify/require"
 	"notifier/internal/api/middleware"
+	"notifier/internal/core/auth"
+	"notifier/internal/domain"
 )
 
-func TestAPIKeyAuth_MissingHeader(t *testing.T) {
-	handler := middleware.APIKeyAuth("secret")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
+type stubGetter struct{ client *domain.Client }
 
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	rr := httptest.NewRecorder()
-	handler.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusUnauthorized {
-		t.Errorf("want 401, got %d", rr.Code)
-	}
+func (s *stubGetter) GetByClientID(_ context.Context, _ string) (*domain.Client, error) {
+	return s.client, nil
 }
 
-func TestAPIKeyAuth_InvalidKey(t *testing.T) {
-	handler := middleware.APIKeyAuth("secret")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.Header.Set("Authorization", "Bearer wrong-key")
-	rr := httptest.NewRecorder()
-	handler.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusUnauthorized {
-		t.Errorf("want 401, got %d", rr.Code)
-	}
+func makeToken(t *testing.T, scopes []string) string {
+	t.Helper()
+	hash, _ := auth.HashSecret("secret")
+	store := &stubGetter{client: &domain.Client{
+		ClientSecretHash: hash,
+		Scopes:           scopes,
+	}}
+	svc := auth.NewService(store, "test-secret", time.Hour)
+	token, _, err := svc.IssueToken(context.Background(), "", "secret")
+	require.NoError(t, err)
+	return token
 }
 
-func TestAPIKeyAuth_ValidKey(t *testing.T) {
-	handler := middleware.APIKeyAuth("secret")(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
+func okHandler(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }
 
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	req.Header.Set("Authorization", "Bearer secret")
+func newJWTSvc() *auth.Service {
+	hash, _ := auth.HashSecret("secret")
+	store := &stubGetter{client: &domain.Client{
+		ClientSecretHash: hash,
+		Scopes:           []string{"notifications:write", "notifications:read"},
+	}}
+	return auth.NewService(store, "test-secret", time.Hour)
+}
+
+func TestJWTAuth_MissingHeader(t *testing.T) {
+	svc := auth.NewService(&stubGetter{}, "secret", time.Hour)
+	h := middleware.JWTAuth(svc)(http.HandlerFunc(okHandler))
 	rr := httptest.NewRecorder()
-	handler.ServeHTTP(rr, req)
+	h.ServeHTTP(rr, httptest.NewRequest(http.MethodGet, "/", nil))
+	require.Equal(t, http.StatusUnauthorized, rr.Code)
+}
 
-	if rr.Code != http.StatusOK {
-		t.Errorf("want 200, got %d", rr.Code)
-	}
+func TestJWTAuth_ValidToken(t *testing.T) {
+	token := makeToken(t, []string{"notifications:write"})
+	svc := newJWTSvc()
+
+	h := middleware.JWTAuth(svc)(http.HandlerFunc(okHandler))
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	require.Equal(t, http.StatusOK, rr.Code)
+}
+
+func TestRequireScope_Allowed(t *testing.T) {
+	token := makeToken(t, []string{"notifications:write"})
+	svc := newJWTSvc()
+
+	h := middleware.JWTAuth(svc)(
+		middleware.RequireScope("notifications:write")(http.HandlerFunc(okHandler)),
+	)
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	require.Equal(t, http.StatusOK, rr.Code)
+}
+
+func TestRequireScope_Forbidden(t *testing.T) {
+	token := makeToken(t, []string{"notifications:read"})
+	svc := newJWTSvc()
+
+	h := middleware.JWTAuth(svc)(
+		middleware.RequireScope("notifications:write")(http.HandlerFunc(okHandler)),
+	)
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Authorization", "Bearer "+token)
+	rr := httptest.NewRecorder()
+	h.ServeHTTP(rr, req)
+	require.Equal(t, http.StatusForbidden, rr.Code)
 }
 
 func TestRequestID_GeneratesID(t *testing.T) {
