@@ -7,19 +7,22 @@ import (
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"go.uber.org/zap"
-
 	httpSwagger "github.com/swaggo/http-swagger"
 
 	"notifier/internal/api/handler"
 	"notifier/internal/api/middleware"
+	"notifier/internal/core/auth"
 	"notifier/internal/infra/telemetry"
 )
 
 // NewRouter собирает chi router со всеми маршрутами и middleware.
 func NewRouter(
-	apiKey string,
+	authSvc *auth.Service,
+	adminKey string,
 	logger *zap.Logger,
 	metrics *telemetry.Metrics,
+	authHandler *handler.AuthHandler,
+	adminHandler *handler.AdminHandler,
 	notifHandler *handler.NotificationHandler,
 	healthHandler *handler.HealthHandler,
 	wsHandler *handler.WebSocketHandler,
@@ -37,49 +40,54 @@ func NewRouter(
 	r.Use(middleware.Logger(logger))
 	r.Use(middleware.Metrics(metrics))
 
-	// Health endpoints — без авторизации
+	// Публичные эндпоинты
 	r.Get("/healthz", healthHandler.Healthz)
 	r.Get("/readyz", healthHandler.Readyz)
-
-	// Metrics endpoint — без авторизации
 	r.Handle("/metrics", promhttp.Handler())
-
-	// Swagger UI — без авторизации
 	r.Get("/api/doc/*", httpSwagger.Handler(
-		httpSwagger.URL("http://localhost:8087/docs/swagger.json"), // путь к spec
+		httpSwagger.URL("http://localhost:8087/docs/swagger.json"),
 		httpSwagger.DeepLinking(true),
 		httpSwagger.DocExpansion("none"),
 		httpSwagger.DomID("swagger-ui"),
 	))
-
-	// Docs spec — без авторизации
 	r.Get("/docs/*", func(w http.ResponseWriter, r *http.Request) {
 		http.StripPrefix("/docs/", http.FileServer(http.Dir("./docs"))).ServeHTTP(w, r)
 	})
 
-	// API v1 — с авторизацией
+	// OAuth token — публичный
+	r.Post("/v1/oauth/token", authHandler.Token)
+
+	// Admin — статический ключ
 	r.Group(func(r chi.Router) {
-		r.Use(middleware.APIKeyAuth(apiKey))
+		r.Use(middleware.AdminKeyAuth(adminKey))
+		r.Post("/v1/admin/clients", adminHandler.Create)
+		r.Get("/v1/admin/clients", adminHandler.List)
+		r.Delete("/v1/admin/clients/{id}", adminHandler.Revoke)
+	})
 
-		r.Post("/v1/notifications", notifHandler.Send)
-		r.Get("/v1/notifications", notifHandler.List)
-		r.Get("/v1/notifications/{id}", notifHandler.Get)
-		r.Get("/v1/ws", wsHandler.Connect)
+	// API v1 — JWT авторизация + scope per route
+	r.Group(func(r chi.Router) {
+		r.Use(middleware.JWTAuth(authSvc))
 
-		r.Get("/v1/preferences/{user_id}", prefsHandler.Get)
-		r.Put("/v1/preferences/{user_id}", prefsHandler.Upsert)
+		r.With(middleware.RequireScope("notifications:write")).Post("/v1/notifications", notifHandler.Send)
+		r.With(middleware.RequireScope("notifications:read")).Get("/v1/notifications", notifHandler.List)
+		r.With(middleware.RequireScope("notifications:read")).Get("/v1/notifications/{id}", notifHandler.Get)
+		r.With(middleware.RequireScope("notifications:read")).Get("/v1/ws", wsHandler.Connect)
 
-		r.Get("/v1/templates", templateHandler.List)
-		r.Post("/v1/templates", templateHandler.Create)
-		r.Get("/v1/templates/{id}", templateHandler.GetByID)
-		r.Put("/v1/templates/{id}", templateHandler.Update)
-		r.Delete("/v1/templates/{id}", templateHandler.Delete)
-		r.Post("/v1/templates/{id}/preview", templateHandler.Preview)
+		r.With(middleware.RequireScope("preferences:read")).Get("/v1/preferences/{user_id}", prefsHandler.Get)
+		r.With(middleware.RequireScope("preferences:write")).Put("/v1/preferences/{user_id}", prefsHandler.Upsert)
 
-		r.Post("/v1/attachments/presign", attachmentHandler.Presign)
+		r.With(middleware.RequireScope("templates:read")).Get("/v1/templates", templateHandler.List)
+		r.With(middleware.RequireScope("templates:write")).Post("/v1/templates", templateHandler.Create)
+		r.With(middleware.RequireScope("templates:read")).Get("/v1/templates/{id}", templateHandler.GetByID)
+		r.With(middleware.RequireScope("templates:write")).Put("/v1/templates/{id}", templateHandler.Update)
+		r.With(middleware.RequireScope("templates:write")).Delete("/v1/templates/{id}", templateHandler.Delete)
+		r.With(middleware.RequireScope("templates:read")).Post("/v1/templates/{id}/preview", templateHandler.Preview)
 
-		r.Post("/v1/notifications/bulk", bulkHandler.SendBulk)
-		r.Get("/v1/notifications/bulk/{bulk_id}", bulkHandler.GetBulkStatus)
+		r.With(middleware.RequireScope("attachments:write")).Post("/v1/attachments/presign", attachmentHandler.Presign)
+
+		r.With(middleware.RequireScope("bulk:write")).Post("/v1/notifications/bulk", bulkHandler.SendBulk)
+		r.With(middleware.RequireScope("notifications:read")).Get("/v1/notifications/bulk/{bulk_id}", bulkHandler.GetBulkStatus)
 	})
 
 	return r

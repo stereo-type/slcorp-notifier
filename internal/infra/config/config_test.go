@@ -35,7 +35,7 @@ func TestLoadFromFile(t *testing.T) {
 	cfgContent := `
 server:
   port: 9999
-  api_key: "test-key"
+  jwt_secret: "test-key"
 kafka:
   brokers:
     - "kafka:9092"
@@ -65,8 +65,8 @@ kafka:
 	if cfg.Server.Port != 9999 {
 		t.Errorf("Server.Port = %d, want 9999", cfg.Server.Port)
 	}
-	if cfg.Server.APIKey != "test-key" {
-		t.Errorf("Server.APIKey = %q, want %q", cfg.Server.APIKey, "test-key")
+	if cfg.Server.JWTSecret != "test-key" {
+		t.Errorf("Server.JWTSecret = %q, want %q", cfg.Server.JWTSecret, "test-key")
 	}
 	if len(cfg.Kafka.Brokers) == 0 || cfg.Kafka.Brokers[0] != "kafka:9092" {
 		t.Errorf("Kafka.Brokers = %v, want [kafka:9092]", cfg.Kafka.Brokers)

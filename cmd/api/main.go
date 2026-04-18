@@ -32,6 +32,7 @@ import (
 	"notifier/internal/api/handler"
 	grpcserver "notifier/internal/api/grpc"
 	pb "notifier/internal/api/grpc/pb/notification/v1"
+	"notifier/internal/core/auth"
 	"notifier/internal/core/dedup"
 	"notifier/internal/core/notification"
 	"notifier/internal/core/ratelimit"
@@ -163,6 +164,7 @@ func run() error {
 	healthHandler := handler.NewHealthHandler(map[string]handler.Checker{
 		"postgres": pool,
 		"redis":    &redisChecker{redisClient},
+		"kafka":    kafkaProducer,
 	})
 	prefsHandler := handler.NewPreferencesHandler(store)
 
@@ -198,8 +200,14 @@ func run() error {
 	inappConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicInApp, cfg.Kafka.ConsumerGroup)
 	inappW := inappworker.New(inappConsumer, inappHub, logger)
 
+	// Auth
+	clientStore := pgstore.NewClientStore(pool)
+	authSvc := auth.NewService(clientStore, cfg.Server.JWTSecret, cfg.Server.JWTExpiry)
+	authHandler := handler.NewAuthHandler(authSvc)
+	adminHandler := handler.NewAdminHandler(clientStore)
+
 	// Router
-	router := api.NewRouter(cfg.Server.APIKey, logger, metrics, notifHandler, healthHandler, wsHandler, prefsHandler, templateHandler, attachmentHandler, bulkHandler)
+	router := api.NewRouter(authSvc, cfg.Server.AdminKey, logger, metrics, authHandler, adminHandler, notifHandler, healthHandler, wsHandler, prefsHandler, templateHandler, attachmentHandler, bulkHandler)
 
 	// HTTP server
 	srv := &http.Server{
