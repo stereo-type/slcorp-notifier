@@ -1,5 +1,56 @@
 basePath: /
 definitions:
+  dto.BulkRecipient:
+    properties:
+      data:
+        additionalProperties: {}
+        type: object
+      to:
+        type: string
+      user_id:
+        type: string
+    required:
+    - user_id
+    type: object
+  dto.BulkStatusResponse:
+    properties:
+      bulk_id:
+        type: string
+      completed_at:
+        type: string
+      created_at:
+        type: string
+      failed:
+        type: integer
+      sent:
+        type: integer
+      status:
+        type: string
+      total:
+        type: integer
+    type: object
+  dto.CreateTemplateRequest:
+    properties:
+      body_html:
+        type: string
+      body_text:
+        type: string
+      channel:
+        type: string
+      name:
+        type: string
+      subject:
+        type: string
+      type:
+        type: string
+      variables:
+        additionalProperties: {}
+        type: object
+    required:
+    - channel
+    - name
+    - type
+    type: object
   dto.ErrorResponse:
     properties:
       error:
@@ -32,12 +83,133 @@ definitions:
       notifications:
         description: массив уведомлений
     type: object
+  dto.ListTemplatesResponse:
+    properties:
+      count:
+        type: integer
+      templates:
+        items:
+          $ref: '#/definitions/dto.TemplateResponse'
+        type: array
+    type: object
+  dto.PreferenceRule:
+    properties:
+      channels:
+        items:
+          type: string
+        minItems: 1
+        type: array
+      type_pattern:
+        type: string
+    required:
+    - channels
+    - type_pattern
+    type: object
+  dto.PreferencesResponse:
+    properties:
+      channels:
+        items:
+          $ref: '#/definitions/dto.PreferenceRule'
+        type: array
+      opt_outs:
+        items:
+          type: string
+        type: array
+      quiet_hours:
+        $ref: '#/definitions/dto.QuietHoursDTO'
+      updated_at:
+        type: string
+      user_id:
+        type: string
+    type: object
+  dto.PresignRequest:
+    properties:
+      content_type:
+        type: string
+      filename:
+        type: string
+      size_bytes:
+        minimum: 1
+        type: integer
+    required:
+    - content_type
+    - filename
+    - size_bytes
+    type: object
+  dto.PresignResponse:
+    properties:
+      attachment_id:
+        type: string
+      expires_at:
+        type: string
+      storage_key:
+        type: string
+      upload_url:
+        type: string
+    type: object
+  dto.PreviewTemplateRequest:
+    properties:
+      data:
+        additionalProperties: {}
+        type: object
+    type: object
+  dto.PreviewTemplateResponse:
+    properties:
+      body_html:
+        type: string
+      body_text:
+        type: string
+      subject:
+        type: string
+    type: object
+  dto.QuietHoursDTO:
+    properties:
+      enabled:
+        type: boolean
+      end_time:
+        description: '"HH:MM"'
+        type: string
+      start_time:
+        description: '"HH:MM"'
+        type: string
+      timezone:
+        type: string
+    type: object
   dto.ReadyResponse:
     properties:
       status:
         additionalProperties:
           type: string
         type: object
+    type: object
+  dto.SendBulkRequest:
+    properties:
+      data:
+        additionalProperties: {}
+        type: object
+      idempotency_key:
+        type: string
+      recipients:
+        items:
+          $ref: '#/definitions/dto.BulkRecipient'
+        minItems: 1
+        type: array
+      template_id:
+        type: string
+      type:
+        type: string
+    required:
+    - recipients
+    - type
+    type: object
+  dto.SendBulkResponse:
+    properties:
+      bulk_id:
+        type: string
+      status:
+        type: string
+      total:
+        type: integer
     type: object
   dto.SendRequest:
     properties:
@@ -85,6 +257,105 @@ definitions:
       status:
         type: string
     type: object
+  dto.TemplateResponse:
+    properties:
+      body_html:
+        type: string
+      body_text:
+        type: string
+      channel:
+        type: string
+      created_at:
+        type: string
+      id:
+        type: string
+      is_active:
+        type: boolean
+      name:
+        type: string
+      subject:
+        type: string
+      type:
+        type: string
+      updated_at:
+        type: string
+      variables:
+        additionalProperties: {}
+        type: object
+      version:
+        type: integer
+    type: object
+  dto.UpdateTemplateRequest:
+    properties:
+      body_html:
+        type: string
+      body_text:
+        type: string
+      channel:
+        type: string
+      name:
+        type: string
+      subject:
+        type: string
+      type:
+        type: string
+      variables:
+        additionalProperties: {}
+        type: object
+    required:
+    - channel
+    - name
+    - type
+    type: object
+  dto.UpsertPreferencesRequest:
+    properties:
+      channels:
+        items:
+          $ref: '#/definitions/dto.PreferenceRule'
+        type: array
+      opt_outs:
+        description: type_pattern
+        items:
+          type: string
+        type: array
+      quiet_hours:
+        $ref: '#/definitions/dto.QuietHoursDTO'
+    type: object
+  handler.createClientRequest:
+    properties:
+      client_id:
+        type: string
+      client_secret:
+        type: string
+      name:
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+    type: object
+  handler.createClientResponse:
+    properties:
+      client_id:
+        type: string
+      id:
+        type: string
+      name:
+        type: string
+      scopes:
+        items:
+          type: string
+        type: array
+    type: object
+  handler.tokenResponse:
+    properties:
+      access_token:
+        type: string
+      expires_in:
+        type: integer
+      token_type:
+        type: string
+    type: object
 host: localhost:8087
 info:
   contact:
@@ -127,6 +398,93 @@ paths:
       summary: Проверка готовности зависимостей
       tags:
       - health
+  /v1/admin/clients:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/handler.createClientResponse'
+            type: array
+      summary: Список OAuth2 клиентов
+      tags:
+      - admin
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные клиента
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/handler.createClientRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/handler.createClientResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Создать OAuth2 клиента
+      tags:
+      - admin
+  /v1/admin/clients/{id}:
+    delete:
+      parameters:
+      - description: Client UUID
+        in: path
+        name: id
+        required: true
+        type: string
+      responses:
+        "204":
+          description: No Content
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Отозвать OAuth2 клиента
+      tags:
+      - admin
+  /v1/attachments/presign:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные вложения
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.PresignRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.PresignResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создать presigned URL для загрузки вложения
+      tags:
+      - attachments
   /v1/notifications:
     get:
       description: Возвращает список уведомлений с пагинацией.
@@ -165,7 +523,7 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       security:
-      - ApiKeyAuth: []
+      - BearerAuth: []
       summary: Список уведомлений пользователя
       tags:
       - notifications
@@ -201,7 +559,7 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       security:
-      - ApiKeyAuth: []
+      - BearerAuth: []
       summary: Отправить уведомление
       tags:
       - notifications
@@ -234,14 +592,398 @@ paths:
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
       security:
-      - ApiKeyAuth: []
+      - BearerAuth: []
       summary: Получить уведомление по ID
       tags:
       - notifications
+  /v1/notifications/bulk:
+    post:
+      consumes:
+      - application/json
+      description: Создаёт задание для массовой отправки уведомлений группе пользователей.
+      parameters:
+      - description: Параметры bulk рассылки
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.SendBulkRequest'
+      produces:
+      - application/json
+      responses:
+        "202":
+          description: Accepted
+          schema:
+            $ref: '#/definitions/dto.SendBulkResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создать bulk рассылку
+      tags:
+      - notifications
+  /v1/notifications/bulk/{bulk_id}:
+    get:
+      description: Возвращает статус и счётчики bulk задания.
+      parameters:
+      - description: UUID bulk задания
+        in: path
+        name: bulk_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.BulkStatusResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Статус bulk рассылки
+      tags:
+      - notifications
+  /v1/oauth/token:
+    post:
+      consumes:
+      - application/x-www-form-urlencoded
+      description: Выдаёт JWT токен по client_id и client_secret (grant_type=client_credentials)
+      parameters:
+      - description: client_credentials
+        in: formData
+        name: grant_type
+        required: true
+        type: string
+      - description: Client ID
+        in: formData
+        name: client_id
+        required: true
+        type: string
+      - description: Client Secret
+        in: formData
+        name: client_secret
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/handler.tokenResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "401":
+          description: Unauthorized
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: Получить OAuth2 токен
+      tags:
+      - auth
+  /v1/preferences/{user_id}:
+    get:
+      description: Возвращает настройки каналов, тихие часы и список отписок.
+      parameters:
+      - description: ID пользователя
+        in: path
+        name: user_id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.PreferencesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Получить настройки пользователя
+      tags:
+      - preferences
+    put:
+      consumes:
+      - application/json
+      description: Upsert каналов, тихих часов и отписок.
+      parameters:
+      - description: ID пользователя
+        in: path
+        name: user_id
+        required: true
+        type: string
+      - description: Настройки
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpsertPreferencesRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.PreferencesResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Обновить настройки пользователя
+      tags:
+      - preferences
+  /v1/templates:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.ListTemplatesResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Список шаблонов
+      tags:
+      - templates
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Данные шаблона
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.CreateTemplateRequest'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/dto.TemplateResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Создать шаблон
+      tags:
+      - templates
+  /v1/templates/{id}:
+    delete:
+      parameters:
+      - description: UUID шаблона
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "204":
+          description: No Content
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Удалить шаблон (soft delete)
+      tags:
+      - templates
+    get:
+      parameters:
+      - description: UUID шаблона
+        in: path
+        name: id
+        required: true
+        type: string
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.TemplateResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Получить шаблон по ID
+      tags:
+      - templates
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: UUID шаблона
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Данные шаблона
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.UpdateTemplateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.TemplateResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Обновить шаблон (создаёт новую версию)
+      tags:
+      - templates
+  /v1/templates/{id}/preview:
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: UUID шаблона
+        in: path
+        name: id
+        required: true
+        type: string
+      - description: Тестовые данные
+        in: body
+        name: request
+        required: true
+        schema:
+          $ref: '#/definitions/dto.PreviewTemplateRequest'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/dto.PreviewTemplateResponse'
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "404":
+          description: Not Found
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+        "500":
+          description: Internal Server Error
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - BearerAuth: []
+      summary: Предпросмотр шаблона с тестовыми данными
+      tags:
+      - templates
+  /v1/ws:
+    get:
+      description: Upgrade на WebSocket и получать уведомления в реальном времени.
+      parameters:
+      - description: ID пользователя
+        in: query
+        name: user_id
+        required: true
+        type: string
+      responses:
+        "101":
+          description: Switching Protocols
+        "400":
+          description: Bad Request
+          schema:
+            $ref: '#/definitions/dto.ErrorResponse'
+      summary: WebSocket подключение для in-app уведомлений
+      tags:
+      - notifications
 securityDefinitions:
-  ApiKeyAuth:
-    description: Bearer token для авторизации (например, Bearer your-api-key)
-    in: header
-    name: Authorization
-    type: apiKey
+  BearerAuth:
+    flow: application
+    scopes:
+      attachments:write: Загрузка вложений
+      bulk:write: Массовые рассылки
+      notifications:read: Чтение уведомлений
+      notifications:write: Отправка уведомлений
+      preferences:read: Чтение настроек пользователя
+      preferences:write: Управление настройками пользователя
+      templates:read: Чтение шаблонов
+      templates:write: Управление шаблонами
+    tokenUrl: /v1/oauth/token
+    type: oauth2
 swagger: "2.0"

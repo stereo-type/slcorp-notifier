@@ -43,7 +43,7 @@ func NewBulkHandler(bulkSvc BulkSender, bulkStore postgres.BulkJobStore) *BulkHa
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 401 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/notifications/bulk [post]
 func (h *BulkHandler) SendBulk(w http.ResponseWriter, r *http.Request) {
 	var req dto.SendBulkRequest
@@ -104,7 +104,7 @@ func (h *BulkHandler) SendBulk(w http.ResponseWriter, r *http.Request) {
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/notifications/bulk/{bulk_id} [get]
 func (h *BulkHandler) GetBulkStatus(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "bulk_id")

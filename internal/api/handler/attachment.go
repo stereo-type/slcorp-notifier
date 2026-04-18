@@ -45,7 +45,7 @@ func NewAttachmentHandler(s3 S3Client, store AttachmentStore) *AttachmentHandler
 // @Success 201 {object} dto.PresignResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/attachments/presign [post]
 func (h *AttachmentHandler) Presign(w http.ResponseWriter, r *http.Request) {
 	var req dto.PresignRequest

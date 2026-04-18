@@ -42,7 +42,7 @@ func NewNotificationHandler(service *notification.Service, store postgres.Notifi
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 401 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/notifications [post]
 func (h *NotificationHandler) Send(w http.ResponseWriter, r *http.Request) {
 	var req dto.SendRequest
@@ -121,7 +121,7 @@ func (h *NotificationHandler) Send(w http.ResponseWriter, r *http.Request) {
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/notifications/{id} [get]
 func (h *NotificationHandler) Get(w http.ResponseWriter, r *http.Request) {
 	idStr := chi.URLParam(r, "id")
@@ -166,7 +166,7 @@ func (h *NotificationHandler) Get(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {object} dto.ListResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/notifications [get]
 func (h *NotificationHandler) List(w http.ResponseWriter, r *http.Request) {
 	userID := r.URL.Query().Get("user_id")

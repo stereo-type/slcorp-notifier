@@ -40,7 +40,7 @@ func NewTemplateHandler(store TemplateStore, renderer *template.Renderer) *Templ
 // @Produce json
 // @Success 200 {object} dto.ListTemplatesResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/templates [get]
 func (h *TemplateHandler) List(w http.ResponseWriter, r *http.Request) {
 	templates, err := h.store.ListTemplates(r.Context())
@@ -69,7 +69,7 @@ func (h *TemplateHandler) List(w http.ResponseWriter, r *http.Request) {
 // @Success 201 {object} dto.TemplateResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/templates [post]
 func (h *TemplateHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req dto.CreateTemplateRequest
@@ -115,7 +115,7 @@ func (h *TemplateHandler) Create(w http.ResponseWriter, r *http.Request) {
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/templates/{id} [get]
 func (h *TemplateHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 	id, err := parseTemplateID(w, r)
@@ -147,7 +147,7 @@ func (h *TemplateHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/templates/{id} [put]
 func (h *TemplateHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id, err := parseTemplateID(w, r)
@@ -205,7 +205,7 @@ func (h *TemplateHandler) Update(w http.ResponseWriter, r *http.Request) {
 // @Success 204
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/templates/{id} [delete]
 func (h *TemplateHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id, err := parseTemplateID(w, r)
@@ -232,7 +232,7 @@ func (h *TemplateHandler) Delete(w http.ResponseWriter, r *http.Request) {
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 404 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/templates/{id}/preview [post]
 func (h *TemplateHandler) Preview(w http.ResponseWriter, r *http.Request) {
 	id, err := parseTemplateID(w, r)

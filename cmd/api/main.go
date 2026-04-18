@@ -8,10 +8,16 @@ package main
 // @license.name MIT
 // @host localhost:8087
 // @BasePath /
-// @securityDefinitions.apikey ApiKeyAuth
-// @in header
-// @name Authorization
-// @description Bearer token для авторизации (например, Bearer your-api-key)
+// @securityDefinitions.oauth2.application BearerAuth
+// @tokenUrl /v1/oauth/token
+// @scope.notifications:write Отправка уведомлений
+// @scope.notifications:read Чтение уведомлений
+// @scope.bulk:write Массовые рассылки
+// @scope.templates:write Управление шаблонами
+// @scope.templates:read Чтение шаблонов
+// @scope.preferences:write Управление настройками пользователя
+// @scope.preferences:read Чтение настроек пользователя
+// @scope.attachments:write Загрузка вложений
 
 import (
 	"context"

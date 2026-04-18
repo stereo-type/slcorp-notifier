@@ -44,7 +44,7 @@ func NewPreferencesHandler(store PreferencesStore) *PreferencesHandler {
 // @Success 200 {object} dto.PreferencesResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/preferences/{user_id} [get]
 func (h *PreferencesHandler) Get(w http.ResponseWriter, r *http.Request) {
 	userID := chi.URLParam(r, "user_id")
@@ -87,7 +87,7 @@ func (h *PreferencesHandler) Get(w http.ResponseWriter, r *http.Request) {
 // @Success 200 {object} dto.PreferencesResponse
 // @Failure 400 {object} dto.ErrorResponse
 // @Failure 500 {object} dto.ErrorResponse
-// @Security ApiKeyAuth
+// @Security BearerAuth
 // @Router /v1/preferences/{user_id} [put]
 func (h *PreferencesHandler) Upsert(w http.ResponseWriter, r *http.Request) {
 	userID := chi.URLParam(r, "user_id")
