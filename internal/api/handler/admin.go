@@ -24,11 +24,25 @@ func NewAdminHandler(store clientStore) *AdminHandler {
 	return &AdminHandler{store: store}
 }
 
+var validScopes = map[string]struct{}{
+	"notifications:write": {},
+	"notifications:read":  {},
+	"bulk:write":          {},
+	"templates:write":     {},
+	"templates:read":      {},
+	"preferences:write":   {},
+	"preferences:read":    {},
+	"attachments:write":   {},
+}
+
+// createClientRequest godoc
+// @Description Допустимые значения scopes: notifications:write, notifications:read, bulk:write, templates:write, templates:read, preferences:write, preferences:read, attachments:write
+// @example {"client_id":"my-service","client_secret":"supersecret","name":"My Service","scopes":["notifications:write","notifications:read"]}
 type createClientRequest struct {
-	ClientID     string   `json:"client_id"`
-	ClientSecret string   `json:"client_secret"`
-	Name         string   `json:"name"`
-	Scopes       []string `json:"scopes"`
+	ClientID     string   `json:"client_id"     example:"my-service"`
+	ClientSecret string   `json:"client_secret" example:"supersecret"`
+	Name         string   `json:"name"          example:"My Service"`
+	Scopes       []string `json:"scopes"        example:"notifications:write,notifications:read"`
 }
 
 type createClientResponse struct {
@@ -46,6 +60,7 @@ type createClientResponse struct {
 // @Param request body createClientRequest true "Данные клиента"
 // @Success 201 {object} createClientResponse
 // @Failure 400 {object} dto.ErrorResponse
+// @Security AdminKey
 // @Router /v1/admin/clients [post]
 func (h *AdminHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req createClientRequest
@@ -56,6 +71,16 @@ func (h *AdminHandler) Create(w http.ResponseWriter, r *http.Request) {
 	if req.ClientID == "" || req.ClientSecret == "" || req.Name == "" {
 		writeError(w, http.StatusBadRequest, "client_id, client_secret and name are required")
 		return
+	}
+	if len(req.Scopes) == 0 {
+		writeError(w, http.StatusBadRequest, "at least one scope is required")
+		return
+	}
+	for _, s := range req.Scopes {
+		if _, ok := validScopes[s]; !ok {
+			writeError(w, http.StatusBadRequest, "unknown scope: "+s)
+			return
+		}
 	}
 
 	hash, err := auth.HashSecret(req.ClientSecret)
@@ -90,6 +115,7 @@ func (h *AdminHandler) Create(w http.ResponseWriter, r *http.Request) {
 // @Tags admin
 // @Produce json
 // @Success 200 {array} createClientResponse
+// @Security AdminKey
 // @Router /v1/admin/clients [get]
 func (h *AdminHandler) List(w http.ResponseWriter, r *http.Request) {
 	clients, err := h.store.List(r.Context())
@@ -117,6 +143,7 @@ func (h *AdminHandler) List(w http.ResponseWriter, r *http.Request) {
 // @Param id path string true "Client UUID"
 // @Success 204
 // @Failure 500 {object} dto.ErrorResponse
+// @Security AdminKey
 // @Router /v1/admin/clients/{id} [delete]
 func (h *AdminHandler) Revoke(w http.ResponseWriter, r *http.Request) {
 	id := chi.URLParam(r, "id")

@@ -74,7 +74,7 @@ func (h *TemplateHandler) List(w http.ResponseWriter, r *http.Request) {
 func (h *TemplateHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req dto.CreateTemplateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeError(w, http.StatusBadRequest, "invalid request body: "+err.Error())
 		return
 	}
 	if err := validate.Struct(&req); err != nil {
@@ -157,7 +157,7 @@ func (h *TemplateHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	var req dto.UpdateTemplateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeError(w, http.StatusBadRequest, "invalid request body: "+err.Error())
 		return
 	}
 	if err := validate.Struct(&req); err != nil {
@@ -242,7 +242,7 @@ func (h *TemplateHandler) Preview(w http.ResponseWriter, r *http.Request) {
 
 	var req dto.PreviewTemplateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeError(w, http.StatusBadRequest, "invalid request body: "+err.Error())
 		return
 	}
 

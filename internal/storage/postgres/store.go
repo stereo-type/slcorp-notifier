@@ -45,6 +45,8 @@ type NotificationStore interface {
 	// в одной PostgreSQL-транзакции.
 	CreateNotificationBundle(ctx context.Context, n *domain.Notification, channels []*domain.NotificationChannel, events []*outboxpkg.Event) error
 
+	TemplateExists(ctx context.Context, id uuid.UUID) (bool, error)
+
 	// Preferences
 	UpsertUserPreference(ctx context.Context, p *domain.UserPreference) error
 	GetPreferencesByUserID(ctx context.Context, userID string) ([]*domain.UserPreference, error)

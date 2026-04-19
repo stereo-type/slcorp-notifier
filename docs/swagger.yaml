@@ -6,8 +6,10 @@ definitions:
         additionalProperties: {}
         type: object
       to:
+        example: user@example.com
         type: string
       user_id:
+        example: user-123
         type: string
     required:
     - user_id
@@ -32,16 +34,27 @@ definitions:
   dto.CreateTemplateRequest:
     properties:
       body_html:
+        example: <p>Спасибо, {{.Name}}!</p>
         type: string
       body_text:
+        example: Спасибо, {{.Name}}!
         type: string
       channel:
+        enum:
+        - email
+        - sms
+        - push
+        - inapp
+        example: email
         type: string
       name:
+        example: Подтверждение заказа
         type: string
       subject:
+        example: 'Ваш заказ #{{.OrderID}} подтверждён'
         type: string
       type:
+        example: order_confirmation
         type: string
       variables:
         additionalProperties: {}
@@ -96,10 +109,16 @@ definitions:
     properties:
       channels:
         items:
+          enum:
+          - email
+          - sms
+          - push
+          - inapp
           type: string
         minItems: 1
         type: array
       type_pattern:
+        example: order_*
         type: string
     required:
     - channels
@@ -125,10 +144,13 @@ definitions:
   dto.PresignRequest:
     properties:
       content_type:
+        example: application/pdf
         type: string
       filename:
+        example: invoice.pdf
         type: string
       size_bytes:
+        example: 204800
         minimum: 1
         type: integer
     required:
@@ -165,14 +187,16 @@ definitions:
   dto.QuietHoursDTO:
     properties:
       enabled:
+        example: true
         type: boolean
       end_time:
-        description: '"HH:MM"'
+        example: "08:00"
         type: string
       start_time:
-        description: '"HH:MM"'
+        example: "22:00"
         type: string
       timezone:
+        example: Europe/Moscow
         type: string
     type: object
   dto.ReadyResponse:
@@ -188,6 +212,7 @@ definitions:
         additionalProperties: {}
         type: object
       idempotency_key:
+        example: bulk-promo-2024-01
         type: string
       recipients:
         items:
@@ -195,8 +220,10 @@ definitions:
         minItems: 1
         type: array
       template_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
         type: string
       type:
+        example: promo_newsletter
         type: string
     required:
     - recipients
@@ -214,31 +241,51 @@ definitions:
   dto.SendRequest:
     properties:
       body_html:
+        example: <p>Спасибо за заказ!</p>
         type: string
       body_text:
+        example: Спасибо за заказ!
         type: string
       channels:
         items:
+          enum:
+          - email
+          - sms
+          - push
+          - inapp
           type: string
         type: array
       data:
         additionalProperties: {}
         type: object
       idempotency_key:
+        example: order-123-email
         type: string
       priority:
+        enum:
+        - critical
+        - high
+        - normal
+        - low
+        example: normal
         type: string
       schedule_at:
+        example: "2024-01-15T10:00:00Z"
         type: string
       subject:
+        example: Ваш заказ подтверждён
         type: string
       template_id:
+        example: 550e8400-e29b-41d4-a716-446655440000
         type: string
       to:
+        example: user@example.com
         type: string
       type:
+        example: order_confirmation
         type: string
       user_id:
+        example: user-456
         type: string
     required:
     - type
@@ -288,16 +335,27 @@ definitions:
   dto.UpdateTemplateRequest:
     properties:
       body_html:
+        example: <p>Спасибо, {{.Name}}!</p>
         type: string
       body_text:
+        example: Спасибо, {{.Name}}!
         type: string
       channel:
+        enum:
+        - email
+        - sms
+        - push
+        - inapp
+        example: email
         type: string
       name:
+        example: Подтверждение заказа v2
         type: string
       subject:
+        example: 'Ваш заказ #{{.OrderID}} подтверждён'
         type: string
       type:
+        example: order_confirmation
         type: string
       variables:
         additionalProperties: {}
@@ -314,7 +372,9 @@ definitions:
           $ref: '#/definitions/dto.PreferenceRule'
         type: array
       opt_outs:
-        description: type_pattern
+        example:
+        - promo_*
+        - newsletter
         items:
           type: string
         type: array
@@ -322,14 +382,23 @@ definitions:
         $ref: '#/definitions/dto.QuietHoursDTO'
     type: object
   handler.createClientRequest:
+    description: 'Допустимые значения scopes: notifications:write, notifications:read,
+      bulk:write, templates:write, templates:read, preferences:write, preferences:read,
+      attachments:write'
     properties:
       client_id:
+        example: my-service
         type: string
       client_secret:
+        example: supersecret
         type: string
       name:
+        example: My Service
         type: string
       scopes:
+        example:
+        - notifications:write
+        - notifications:read
         items:
           type: string
         type: array
@@ -409,6 +478,8 @@ paths:
             items:
               $ref: '#/definitions/handler.createClientResponse'
             type: array
+      security:
+      - AdminKey: []
       summary: Список OAuth2 клиентов
       tags:
       - admin
@@ -433,6 +504,8 @@ paths:
           description: Bad Request
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminKey: []
       summary: Создать OAuth2 клиента
       tags:
       - admin
@@ -451,6 +524,8 @@ paths:
           description: Internal Server Error
           schema:
             $ref: '#/definitions/dto.ErrorResponse'
+      security:
+      - AdminKey: []
       summary: Отозвать OAuth2 клиента
       tags:
       - admin
@@ -669,13 +744,9 @@ paths:
     post:
       consumes:
       - application/x-www-form-urlencoded
-      description: Выдаёт JWT токен по client_id и client_secret (grant_type=client_credentials)
+      description: Выдаёт JWT токен по client_id и client_secret (client_credentials
+        flow)
       parameters:
-      - description: client_credentials
-        in: formData
-        name: grant_type
-        required: true
-        type: string
       - description: Client ID
         in: formData
         name: client_id
@@ -973,17 +1044,13 @@ paths:
       tags:
       - notifications
 securityDefinitions:
+  AdminKey:
+    in: header
+    name: X-Admin-Key
+    type: apiKey
   BearerAuth:
-    flow: application
-    scopes:
-      attachments:write: Загрузка вложений
-      bulk:write: Массовые рассылки
-      notifications:read: Чтение уведомлений
-      notifications:write: Отправка уведомлений
-      preferences:read: Чтение настроек пользователя
-      preferences:write: Управление настройками пользователя
-      templates:read: Чтение шаблонов
-      templates:write: Управление шаблонами
-    tokenUrl: /v1/oauth/token
-    type: oauth2
+    description: 'Вставьте JWT токен в формате: Bearer {token}'
+    in: header
+    name: Authorization
+    type: apiKey
 swagger: "2.0"

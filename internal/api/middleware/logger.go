@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"time"
 
+	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
 )
 
@@ -16,13 +17,18 @@ func Logger(logger *zap.Logger) func(http.Handler) http.Handler {
 
 			next.ServeHTTP(rw, r)
 
-			logger.Info("http request",
+			fields := []zap.Field{
 				zap.String("method", r.Method),
 				zap.String("path", r.URL.Path),
 				zap.Int("status", rw.status),
 				zap.Duration("latency", time.Since(start)),
 				zap.String("request_id", GetRequestID(r.Context())),
-			)
+			}
+			// Добавить trace_id если трейсинг активен
+			if sc := trace.SpanFromContext(r.Context()).SpanContext(); sc.IsValid() {
+				fields = append(fields, zap.String("trace_id", sc.TraceID().String()))
+			}
+			logger.Info("http request", fields...)
 		})
 	}
 }

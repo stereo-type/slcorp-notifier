@@ -11,12 +11,23 @@ import (
 
 	"notifier/internal/domain"
 	kafkamsg "notifier/internal/infra/kafka"
-	"notifier/internal/storage/postgres"
 )
 
 // KafkaProducer публикует сообщения в Kafka.
 type KafkaProducer interface {
 	Publish(ctx context.Context, topic string, key, value []byte) error
+}
+
+// BulkStore — интерфейс хранилища для bulk заданий.
+type BulkStore interface {
+	CreateBulkJob(ctx context.Context, job *domain.BulkJob) error
+}
+
+// Recipient — получатель в bulk рассылке.
+type Recipient struct {
+	UserID string
+	To     string
+	Data   map[string]any
 }
 
 // BulkSendRequest — запрос на создание bulk задания.
@@ -25,18 +36,18 @@ type BulkSendRequest struct {
 	Type           string
 	TemplateID     *uuid.UUID
 	Data           map[string]any
-	Recipients     []kafkamsg.Recipient
+	Recipients     []Recipient
 }
 
 // BulkService управляет bulk рассылками.
 type BulkService struct {
-	store    postgres.BulkJobStore
+	store    BulkStore
 	producer KafkaProducer
 	logger   *zap.Logger
 }
 
 // NewBulkService создаёт BulkService.
-func NewBulkService(store postgres.BulkJobStore, producer KafkaProducer, logger *zap.Logger) *BulkService {
+func NewBulkService(store BulkStore, producer KafkaProducer, logger *zap.Logger) *BulkService {
 	return &BulkService{
 		store:    store,
 		producer: producer,
@@ -54,8 +65,6 @@ func (s *BulkService) CreateBulkJob(ctx context.Context, req *BulkSendRequest) (
 		TemplateID:     req.TemplateID,
 		Data:           req.Data,
 		Total:          len(req.Recipients),
-		Sent:           0,
-		Failed:         0,
 		Status:         "pending",
 		CreatedAt:      now,
 	}
@@ -64,11 +73,20 @@ func (s *BulkService) CreateBulkJob(ctx context.Context, req *BulkSendRequest) (
 		return nil, fmt.Errorf("create bulk job: %w", err)
 	}
 
+	kafkaRecipients := make([]kafkamsg.Recipient, len(req.Recipients))
+	for i, r := range req.Recipients {
+		kafkaRecipients[i] = kafkamsg.Recipient{
+			UserID: r.UserID,
+			To:     r.To,
+			Data:   r.Data,
+		}
+	}
+
 	msg := kafkamsg.BulkMessage{
 		BulkID:     job.ID.String(),
 		Type:       req.Type,
 		Data:       req.Data,
-		Recipients: req.Recipients,
+		Recipients: kafkaRecipients,
 	}
 	if req.TemplateID != nil {
 		msg.TemplateID = req.TemplateID.String()

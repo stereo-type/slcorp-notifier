@@ -4,18 +4,18 @@ import "time"
 
 // SendRequest — тело запроса POST /v1/notifications.
 type SendRequest struct {
-	IdempotencyKey string         `json:"idempotency_key"`
-	UserID         string         `json:"user_id" validate:"required"`
-	Type           string         `json:"type" validate:"required"`
-	Priority       string         `json:"priority"`
-	Channels       []string       `json:"channels"`
-	TemplateID     *string        `json:"template_id"`
+	IdempotencyKey string         `json:"idempotency_key"  example:"order-123-email"`
+	UserID         string         `json:"user_id"          validate:"required"                        example:"user-456"`
+	Type           string         `json:"type"             validate:"required"                        example:"order_confirmation"`
+	Priority       string         `json:"priority"         enums:"critical,high,normal,low"           example:"normal"`
+	Channels       []string       `json:"channels"         enums:"email,sms,push,inapp"`
+	TemplateID     *string        `json:"template_id"      example:"550e8400-e29b-41d4-a716-446655440000"`
 	Data           map[string]any `json:"data"`
-	ScheduledAt    *time.Time     `json:"schedule_at"`
-	To             string         `json:"to"`
-	Subject        string         `json:"subject"`
-	BodyHTML       string         `json:"body_html"`
-	BodyText       string         `json:"body_text"`
+	ScheduledAt    *time.Time     `json:"schedule_at"      example:"2024-01-15T10:00:00Z"`
+	To             string         `json:"to"               example:"user@example.com"`
+	Subject        string         `json:"subject"          example:"Ваш заказ подтверждён"`
+	BodyHTML       string         `json:"body_html"        example:"<p>Спасибо за заказ!</p>"`
+	BodyText       string         `json:"body_text"        example:"Спасибо за заказ!"`
 }
 
 // SendResponse — ответ POST /v1/notifications.

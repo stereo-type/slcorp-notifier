@@ -5,6 +5,7 @@ import "time"
 // Message — схема сообщения публикуемого в Kafka топики уведомлений.
 type Message struct {
 	NotificationID string       `json:"notification_id"`
+	ChannelID      string       `json:"channel_id"`
 	UserID         string       `json:"user_id"`
 	Channel        string       `json:"channel"`
 	Priority       string       `json:"priority"`

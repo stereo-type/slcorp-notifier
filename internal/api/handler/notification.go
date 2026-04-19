@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -14,19 +15,30 @@ import (
 	"notifier/internal/api/dto"
 	"notifier/internal/core/notification"
 	"notifier/internal/domain"
-	"notifier/internal/storage/postgres"
 )
 
 var validate = validator.New()
 
+// NotificationSender отправляет уведомления.
+type NotificationSender interface {
+	Send(ctx context.Context, req *notification.SendRequest) (*notification.SendResponse, error)
+}
+
+// NotificationQueryStore читает данные уведомлений.
+type NotificationQueryStore interface {
+	GetNotificationByID(ctx context.Context, id uuid.UUID) (*domain.Notification, error)
+	GetChannelsByNotificationID(ctx context.Context, notificationID uuid.UUID) ([]*domain.NotificationChannel, error)
+	ListNotificationsByUserID(ctx context.Context, userID string, limit int, cursor *time.Time) ([]*domain.Notification, error)
+}
+
 // NotificationHandler обрабатывает HTTP запросы уведомлений.
 type NotificationHandler struct {
-	service *notification.Service
-	store   postgres.NotificationStore
+	service NotificationSender
+	store   NotificationQueryStore
 }
 
 // NewNotificationHandler создаёт handler.
-func NewNotificationHandler(service *notification.Service, store postgres.NotificationStore) *NotificationHandler {
+func NewNotificationHandler(service NotificationSender, store NotificationQueryStore) *NotificationHandler {
 	return &NotificationHandler{service: service, store: store}
 }
 
@@ -47,7 +59,7 @@ func NewNotificationHandler(service *notification.Service, store postgres.Notifi
 func (h *NotificationHandler) Send(w http.ResponseWriter, r *http.Request) {
 	var req dto.SendRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeError(w, http.StatusBadRequest, "invalid request body: "+err.Error())
 		return
 	}
 	if err := validate.Struct(&req); err != nil {
@@ -89,11 +101,14 @@ func (h *NotificationHandler) Send(w http.ResponseWriter, r *http.Request) {
 
 	resp, err := h.service.Send(r.Context(), svcReq)
 	if err != nil {
-		if errors.Is(err, notification.ErrRateLimitExceeded) {
+		switch {
+		case errors.Is(err, notification.ErrRateLimitExceeded):
 			writeError(w, http.StatusTooManyRequests, "rate limit exceeded")
-			return
+		case errors.Is(err, notification.ErrTemplateNotFound):
+			writeError(w, http.StatusBadRequest, "template_id not found")
+		default:
+			writeError(w, http.StatusInternalServerError, "send failed: "+err.Error())
 		}
-		writeError(w, http.StatusInternalServerError, "send failed")
 		return
 	}
 

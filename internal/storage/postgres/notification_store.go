@@ -228,6 +228,15 @@ func (s *pgNotificationStore) CreateNotificationBundle(ctx context.Context, n *d
 	return tx.Commit(ctx)
 }
 
+func (s *pgNotificationStore) TemplateExists(ctx context.Context, id uuid.UUID) (bool, error) {
+	var exists bool
+	err := s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM templates WHERE id = $1 AND is_active = true)`, id).Scan(&exists)
+	if err != nil {
+		return false, fmt.Errorf("template exists: %w", err)
+	}
+	return exists, nil
+}
+
 // --- helpers ---
 
 type scannable interface {

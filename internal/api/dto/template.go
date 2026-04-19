@@ -6,23 +6,23 @@ import (
 
 // CreateTemplateRequest — тело запроса POST /v1/templates.
 type CreateTemplateRequest struct {
-	Name      string         `json:"name" validate:"required"`
-	Type      string         `json:"type" validate:"required"`
-	Channel   string         `json:"channel" validate:"required"`
-	Subject   string         `json:"subject"`
-	BodyHTML  string         `json:"body_html"`
-	BodyText  string         `json:"body_text"`
+	Name      string         `json:"name"      validate:"required"                              example:"Подтверждение заказа"`
+	Type      string         `json:"type"      validate:"required"                              example:"order_confirmation"`
+	Channel   string         `json:"channel"   validate:"required" enums:"email,sms,push,inapp" example:"email"`
+	Subject   string         `json:"subject"                                                    example:"Ваш заказ #{{.OrderID}} подтверждён"`
+	BodyHTML  string         `json:"body_html"                                                  example:"<p>Спасибо, {{.Name}}!</p>"`
+	BodyText  string         `json:"body_text"                                                  example:"Спасибо, {{.Name}}!"`
 	Variables map[string]any `json:"variables"`
 }
 
 // UpdateTemplateRequest — тело запроса PUT /v1/templates/{id}.
 type UpdateTemplateRequest struct {
-	Name      string         `json:"name" validate:"required"`
-	Type      string         `json:"type" validate:"required"`
-	Channel   string         `json:"channel" validate:"required"`
-	Subject   string         `json:"subject"`
-	BodyHTML  string         `json:"body_html"`
-	BodyText  string         `json:"body_text"`
+	Name      string         `json:"name"      validate:"required"                              example:"Подтверждение заказа v2"`
+	Type      string         `json:"type"      validate:"required"                              example:"order_confirmation"`
+	Channel   string         `json:"channel"   validate:"required" enums:"email,sms,push,inapp" example:"email"`
+	Subject   string         `json:"subject"                                                    example:"Ваш заказ #{{.OrderID}} подтверждён"`
+	BodyHTML  string         `json:"body_html"                                                  example:"<p>Спасибо, {{.Name}}!</p>"`
+	BodyText  string         `json:"body_text"                                                  example:"Спасибо, {{.Name}}!"`
 	Variables map[string]any `json:"variables"`
 }
 

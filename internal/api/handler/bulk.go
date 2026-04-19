@@ -11,8 +11,6 @@ import (
 	"notifier/internal/api/dto"
 	"notifier/internal/core/scheduler"
 	"notifier/internal/domain"
-	kafkamsg "notifier/internal/infra/kafka"
-	"notifier/internal/storage/postgres"
 )
 
 // BulkSender создаёт bulk задание.
@@ -20,14 +18,19 @@ type BulkSender interface {
 	CreateBulkJob(ctx context.Context, req *scheduler.BulkSendRequest) (*domain.BulkJob, error)
 }
 
+// BulkQueryStore читает данные bulk заданий.
+type BulkQueryStore interface {
+	GetBulkJob(ctx context.Context, id uuid.UUID) (*domain.BulkJob, error)
+}
+
 // BulkHandler обрабатывает HTTP запросы bulk рассылок.
 type BulkHandler struct {
 	bulkSvc   BulkSender
-	bulkStore postgres.BulkJobStore
+	bulkStore BulkQueryStore
 }
 
 // NewBulkHandler создаёт BulkHandler.
-func NewBulkHandler(bulkSvc BulkSender, bulkStore postgres.BulkJobStore) *BulkHandler {
+func NewBulkHandler(bulkSvc BulkSender, bulkStore BulkQueryStore) *BulkHandler {
 	return &BulkHandler{bulkSvc: bulkSvc, bulkStore: bulkStore}
 }
 
@@ -48,7 +51,7 @@ func NewBulkHandler(bulkSvc BulkSender, bulkStore postgres.BulkJobStore) *BulkHa
 func (h *BulkHandler) SendBulk(w http.ResponseWriter, r *http.Request) {
 	var req dto.SendBulkRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeError(w, http.StatusBadRequest, "invalid request body: "+err.Error())
 		return
 	}
 	if err := validate.Struct(&req); err != nil {
@@ -56,9 +59,9 @@ func (h *BulkHandler) SendBulk(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	recipients := make([]kafkamsg.Recipient, len(req.Recipients))
+	recipients := make([]scheduler.Recipient, len(req.Recipients))
 	for i, rec := range req.Recipients {
-		recipients[i] = kafkamsg.Recipient{
+		recipients[i] = scheduler.Recipient{
 			UserID: rec.UserID,
 			To:     rec.To,
 			Data:   rec.Data,

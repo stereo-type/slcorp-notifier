@@ -29,11 +29,10 @@ type tokenResponse struct {
 
 // Token godoc
 // @Summary Получить OAuth2 токен
-// @Description Выдаёт JWT токен по client_id и client_secret (grant_type=client_credentials)
+// @Description Выдаёт JWT токен по client_id и client_secret (client_credentials flow)
 // @Tags auth
 // @Accept application/x-www-form-urlencoded
 // @Produce json
-// @Param grant_type formData string true "client_credentials"
 // @Param client_id formData string true "Client ID"
 // @Param client_secret formData string true "Client Secret"
 // @Success 200 {object} tokenResponse
@@ -43,10 +42,6 @@ type tokenResponse struct {
 func (h *AuthHandler) Token(w http.ResponseWriter, r *http.Request) {
 	if err := r.ParseForm(); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid form data")
-		return
-	}
-	if r.FormValue("grant_type") != "client_credentials" {
-		writeError(w, http.StatusBadRequest, "unsupported grant_type, use client_credentials")
 		return
 	}
 	clientID := r.FormValue("client_id")

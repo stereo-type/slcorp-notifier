@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,8 +15,13 @@ import (
 	kafkamsg "notifier/internal/infra/kafka"
 	"notifier/internal/provider"
 	chstore "notifier/internal/storage/clickhouse"
-	"notifier/internal/storage/postgres"
 )
+
+// NotificationStore обновляет статусы доставки.
+type NotificationStore interface {
+	UpdateChannelStatus(ctx context.Context, id uuid.UUID, status domain.Status, provider, externalID, errMsg string) error
+	UpdateNotificationStatus(ctx context.Context, id uuid.UUID, status domain.Status) error
+}
 
 // KafkaConsumer читает сообщения из Kafka.
 type KafkaConsumer interface {
@@ -36,7 +42,7 @@ type EventWriter interface {
 type SMSWorker struct {
 	consumer    KafkaConsumer
 	registry    *provider.Registry
-	store       postgres.NotificationStore
+	store       NotificationStore
 	producer    KafkaProducer
 	eventWriter EventWriter // nil — аналитика отключена
 	logger      *zap.Logger
@@ -46,7 +52,7 @@ type SMSWorker struct {
 func New(
 	consumer KafkaConsumer,
 	registry *provider.Registry,
-	store postgres.NotificationStore,
+	store NotificationStore,
 	producer KafkaProducer,
 	logger *zap.Logger,
 ) *SMSWorker {
@@ -65,10 +71,18 @@ func (w *SMSWorker) WithEventWriter(ew EventWriter) *SMSWorker {
 	return w
 }
 
-// Run запускает цикл обработки сообщений.
+// Run запускает цикл обработки сообщений. Дожидается завершения in-flight
+// сообщения при остановке.
 func (w *SMSWorker) Run(ctx context.Context) error {
 	w.logger.Info("sms worker started")
-	return w.consumer.Consume(ctx, w.handle)
+	var wg sync.WaitGroup
+	err := w.consumer.Consume(ctx, func(ctx context.Context, msg kafkamsg.ConsumedMessage) error {
+		wg.Add(1)
+		defer wg.Done()
+		return w.handle(ctx, msg)
+	})
+	wg.Wait()
+	return err
 }
 
 func (w *SMSWorker) handle(ctx context.Context, msg kafkamsg.ConsumedMessage) error {
@@ -81,9 +95,9 @@ func (w *SMSWorker) handle(ctx context.Context, msg kafkamsg.ConsumedMessage) er
 	domainMsg := kafkaToDomain(&km)
 	providers := w.registry.Get(domain.ChannelSMS)
 
-	channelID, err := uuid.Parse(km.NotificationID)
+	channelID, err := uuid.Parse(km.ChannelID)
 	if err != nil {
-		w.logger.Error("parse notification_id", zap.Error(err))
+		w.logger.Error("parse channel_id", zap.Error(err))
 		return nil
 	}
 
@@ -106,7 +120,9 @@ func (w *SMSWorker) handle(ctx context.Context, msg kafkamsg.ConsumedMessage) er
 		}
 
 		// Успех
+		notifID, _ := uuid.Parse(km.NotificationID)
 		_ = w.store.UpdateChannelStatus(ctx, channelID, domain.StatusDelivered, p.Name(), extID, "")
+		_ = w.store.UpdateNotificationStatus(ctx, notifID, domain.StatusDelivered)
 		w.writeEvent(ctx, &km, p.Name(), "delivered")
 		w.logger.Info("sms delivered",
 			zap.String("notification_id", km.NotificationID),
@@ -117,7 +133,9 @@ func (w *SMSWorker) handle(ctx context.Context, msg kafkamsg.ConsumedMessage) er
 	}
 
 	// Все провайдеры упали — отправить в DLQ
+	notifID, _ := uuid.Parse(km.NotificationID)
 	_ = w.store.UpdateChannelStatus(ctx, channelID, domain.StatusFailed, "", "", fmt.Sprintf("%v", lastErr))
+	_ = w.store.UpdateNotificationStatus(ctx, notifID, domain.StatusFailed)
 	w.writeEvent(ctx, &km, "", "failed")
 	_ = w.producer.Publish(ctx, kafkamsg.TopicDLQ, []byte(km.UserID), msg.Value)
 	w.logger.Error("all providers failed, sent to DLQ",

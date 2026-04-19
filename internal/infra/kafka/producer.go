@@ -102,6 +102,21 @@ func headersToMap(headers []kafkago.Header) map[string]string {
 	return m
 }
 
+// Ping проверяет доступность хотя бы одного брокера Kafka.
+// Реализует интерфейс handler.Checker.
+func (p *Producer) Ping(ctx context.Context) error {
+	// Используем transport чтобы не создавать лишних соединений
+	addr := p.writer.Addr
+	if addr == nil {
+		return fmt.Errorf("kafka: no brokers configured")
+	}
+	conn, err := kafkago.DialContext(ctx, "tcp", addr.String())
+	if err != nil {
+		return fmt.Errorf("kafka ping: %w", err)
+	}
+	return conn.Close()
+}
+
 // Close закрывает writer.
 func (p *Producer) Close() error {
 	return p.writer.Close()

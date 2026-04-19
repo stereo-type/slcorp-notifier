@@ -3,7 +3,6 @@ package kafka
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	kafkago "github.com/segmentio/kafka-go"
 )
@@ -29,11 +28,12 @@ type Consumer struct {
 // NewConsumer создаёт Consumer для указанного топика и consumer group.
 func NewConsumer(brokers []string, topic, groupID string) *Consumer {
 	reader := kafkago.NewReader(kafkago.ReaderConfig{
-		Brokers:  brokers,
-		Topic:    topic,
-		GroupID:  groupID,
-		MinBytes: 10e3, // 10KB
-		MaxBytes: 10e6, // 10MB
+		Brokers:     brokers,
+		Topic:       topic,
+		GroupID:     groupID,
+		MinBytes:    10e3, // 10KB
+		MaxBytes:    10e6, // 10MB
+		StartOffset: kafkago.FirstOffset,
 	})
 	return &Consumer{reader: reader}
 }
@@ -47,7 +47,8 @@ func (c *Consumer) Consume(ctx context.Context, handler HandlerFunc) error {
 			if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 				return nil
 			}
-			return fmt.Errorf("kafka fetch: %w", err)
+			// Rebalance и прочие временные ошибки — продолжаем, не падаем
+			continue
 		}
 
 		consumed := ConsumedMessage{
@@ -64,7 +65,8 @@ func (c *Consumer) Consume(ctx context.Context, handler HandlerFunc) error {
 		}
 
 		if err := c.reader.CommitMessages(ctx, msg); err != nil {
-			return fmt.Errorf("kafka commit: %w", err)
+			// commit failure — не критично, offset будет перечитан после rebalance
+			continue
 		}
 	}
 }

@@ -8,16 +8,13 @@ package main
 // @license.name MIT
 // @host localhost:8087
 // @BasePath /
-// @securityDefinitions.oauth2.application BearerAuth
-// @tokenUrl /v1/oauth/token
-// @scope.notifications:write Отправка уведомлений
-// @scope.notifications:read Чтение уведомлений
-// @scope.bulk:write Массовые рассылки
-// @scope.templates:write Управление шаблонами
-// @scope.templates:read Чтение шаблонов
-// @scope.preferences:write Управление настройками пользователя
-// @scope.preferences:read Чтение настроек пользователя
-// @scope.attachments:write Загрузка вложений
+// @securityDefinitions.apikey BearerAuth
+// @in header
+// @name Authorization
+// @description Вставьте JWT токен в формате: Bearer {token}
+// @securityDefinitions.apikey AdminKey
+// @in header
+// @name X-Admin-Key
 
 import (
 	"context"
@@ -154,7 +151,7 @@ func run() error {
 	notifService := notification.New(store, deduplicator, resolver, logger)
 
 	// Rate limiter: 60 уведомлений в час на пользователя
-	rateLimiter := ratelimit.New(redisClient, 60, time.Hour)
+	rateLimiter := ratelimit.New(redisstore.NewRateCounter(redisClient), 60, time.Hour)
 	notifService.WithRateLimiter(rateLimiter)
 
 	// Outbox relay

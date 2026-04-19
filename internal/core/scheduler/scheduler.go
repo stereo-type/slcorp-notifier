@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,6 +13,9 @@ import (
 	"notifier/internal/domain"
 	kafkamsg "notifier/internal/infra/kafka"
 )
+
+// lockTTL — TTL distributed lock чуть больше интервала тика.
+const lockTTL = 35 * time.Second
 
 // SchedulerStore — интерфейс хранилища для планировщика.
 type SchedulerStore interface {
@@ -25,12 +29,21 @@ type SchedulerProducer interface {
 	Publish(ctx context.Context, topic string, key, value []byte) error
 }
 
+// Locker — абстракция над distributed lock.
+type Locker interface {
+	TryLock(ctx context.Context, key, value string, ttl time.Duration) (bool, error)
+}
+
 // Scheduler периодически проверяет запланированные уведомления и публикует их в Kafka.
+// При наличии Locker использует distributed lock — гарантируя что в кластере
+// тикает только один инстанс (leader election).
 type Scheduler struct {
-	store    SchedulerStore
-	producer SchedulerProducer
-	logger   *zap.Logger
-	interval time.Duration
+	store      SchedulerStore
+	producer   SchedulerProducer
+	locker     Locker // nil — lock отключён
+	instanceID string
+	logger     *zap.Logger
+	interval   time.Duration
 }
 
 // New создаёт Scheduler с интервалом 30 секунд.
@@ -43,6 +56,15 @@ func New(store SchedulerStore, producer SchedulerProducer, logger *zap.Logger) *
 	}
 }
 
+// WithLeaderElection подключает distributed lock для leader election.
+// Если lock не получен — тик пропускается.
+func (s *Scheduler) WithLeaderElection(locker Locker) *Scheduler {
+	s.locker = locker
+	hostname, _ := os.Hostname()
+	s.instanceID = fmt.Sprintf("%s-%s", hostname, uuid.New().String()[:8])
+	return s
+}
+
 // Run запускает планировщик. Блокирует до отмены ctx.
 func (s *Scheduler) Run(ctx context.Context) error {
 	ticker := time.NewTicker(s.interval)
@@ -50,7 +72,6 @@ func (s *Scheduler) Run(ctx context.Context) error {
 
 	s.logger.Info("scheduler started", zap.Duration("interval", s.interval))
 
-	// Первый тик сразу при старте
 	s.tick(ctx)
 
 	for {
@@ -64,6 +85,13 @@ func (s *Scheduler) Run(ctx context.Context) error {
 }
 
 func (s *Scheduler) tick(ctx context.Context) {
+	if s.locker != nil {
+		ok, err := s.locker.TryLock(ctx, "scheduler:lock", s.instanceID, lockTTL)
+		if err != nil || !ok {
+			return
+		}
+	}
+
 	notifications, err := s.store.ListScheduledNotifications(ctx, time.Now().UTC(), 100)
 	if err != nil {
 		s.logger.Error("list scheduled notifications", zap.Error(err))
@@ -100,7 +128,6 @@ func (s *Scheduler) dispatch(ctx context.Context, n *domain.Notification) error 
 		return fmt.Errorf("get channels: %w", err)
 	}
 
-	// Извлечь поля доставки из data (если они были сохранены при создании)
 	var to, subject, bodyHTML, bodyText string
 	if delivery, ok := n.Data["_delivery"].(map[string]any); ok {
 		to, _ = delivery["to"].(string)
@@ -121,6 +148,7 @@ func (s *Scheduler) dispatch(ctx context.Context, n *domain.Notification) error 
 
 		msg := kafkamsg.Message{
 			NotificationID: n.ID.String(),
+			ChannelID:      ch.ID.String(),
 			UserID:         n.UserID,
 			Channel:        string(ch.Channel),
 			Priority:       string(n.Priority),
@@ -151,7 +179,6 @@ func (s *Scheduler) dispatch(ctx context.Context, n *domain.Notification) error 
 		s.logger.Info("scheduled notification dispatched",
 			zap.String("notification_id", n.ID.String()),
 			zap.String("channel", string(ch.Channel)),
-			zap.String("topic", topic),
 		)
 	}
 

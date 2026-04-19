@@ -69,6 +69,11 @@ const docTemplate = `{
         },
         "/v1/admin/clients": {
             "get": {
+                "security": [
+                    {
+                        "AdminKey": []
+                    }
+                ],
                 "produces": [
                     "application/json"
                 ],
@@ -89,6 +94,11 @@ const docTemplate = `{
                 }
             },
             "post": {
+                "security": [
+                    {
+                        "AdminKey": []
+                    }
+                ],
                 "consumes": [
                     "application/json"
                 ],
@@ -128,6 +138,11 @@ const docTemplate = `{
         },
         "/v1/admin/clients/{id}": {
             "delete": {
+                "security": [
+                    {
+                        "AdminKey": []
+                    }
+                ],
                 "tags": [
                     "admin"
                 ],
@@ -487,7 +502,7 @@ const docTemplate = `{
         },
         "/v1/oauth/token": {
             "post": {
-                "description": "Выдаёт JWT токен по client_id и client_secret (grant_type=client_credentials)",
+                "description": "Выдаёт JWT токен по client_id и client_secret (client_credentials flow)",
                 "consumes": [
                     "application/x-www-form-urlencoded"
                 ],
@@ -499,13 +514,6 @@ const docTemplate = `{
                 ],
                 "summary": "Получить OAuth2 токен",
                 "parameters": [
-                    {
-                        "type": "string",
-                        "description": "client_credentials",
-                        "name": "grant_type",
-                        "in": "formData",
-                        "required": true
-                    },
                     {
                         "type": "string",
                         "description": "Client ID",
@@ -980,10 +988,12 @@ const docTemplate = `{
                     "additionalProperties": {}
                 },
                 "to": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "user@example.com"
                 },
                 "user_id": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "user-123"
                 }
             }
         },
@@ -1022,22 +1032,34 @@ const docTemplate = `{
             ],
             "properties": {
                 "body_html": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "\u003cp\u003eСпасибо, {{.Name}}!\u003c/p\u003e"
                 },
                 "body_text": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Спасибо, {{.Name}}!"
                 },
                 "channel": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "email",
+                        "sms",
+                        "push",
+                        "inapp"
+                    ],
+                    "example": "email"
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Подтверждение заказа"
                 },
                 "subject": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Ваш заказ #{{.OrderID}} подтверждён"
                 },
                 "type": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "order_confirmation"
                 },
                 "variables": {
                     "type": "object",
@@ -1120,11 +1142,18 @@ const docTemplate = `{
                     "type": "array",
                     "minItems": 1,
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "email",
+                            "sms",
+                            "push",
+                            "inapp"
+                        ]
                     }
                 },
                 "type_pattern": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "order_*"
                 }
             }
         },
@@ -1163,14 +1192,17 @@ const docTemplate = `{
             ],
             "properties": {
                 "content_type": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "application/pdf"
                 },
                 "filename": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "invoice.pdf"
                 },
                 "size_bytes": {
                     "type": "integer",
-                    "minimum": 1
+                    "minimum": 1,
+                    "example": 204800
                 }
             }
         },
@@ -1218,18 +1250,20 @@ const docTemplate = `{
             "type": "object",
             "properties": {
                 "enabled": {
-                    "type": "boolean"
+                    "type": "boolean",
+                    "example": true
                 },
                 "end_time": {
-                    "description": "\"HH:MM\"",
-                    "type": "string"
+                    "type": "string",
+                    "example": "08:00"
                 },
                 "start_time": {
-                    "description": "\"HH:MM\"",
-                    "type": "string"
+                    "type": "string",
+                    "example": "22:00"
                 },
                 "timezone": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Europe/Moscow"
                 }
             }
         },
@@ -1256,7 +1290,8 @@ const docTemplate = `{
                     "additionalProperties": {}
                 },
                 "idempotency_key": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "bulk-promo-2024-01"
                 },
                 "recipients": {
                     "type": "array",
@@ -1266,10 +1301,12 @@ const docTemplate = `{
                     }
                 },
                 "template_id": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "type": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "promo_newsletter"
                 }
             }
         },
@@ -1295,15 +1332,23 @@ const docTemplate = `{
             ],
             "properties": {
                 "body_html": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "\u003cp\u003eСпасибо за заказ!\u003c/p\u003e"
                 },
                 "body_text": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Спасибо за заказ!"
                 },
                 "channels": {
                     "type": "array",
                     "items": {
-                        "type": "string"
+                        "type": "string",
+                        "enum": [
+                            "email",
+                            "sms",
+                            "push",
+                            "inapp"
+                        ]
                     }
                 },
                 "data": {
@@ -1311,28 +1356,42 @@ const docTemplate = `{
                     "additionalProperties": {}
                 },
                 "idempotency_key": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "order-123-email"
                 },
                 "priority": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "critical",
+                        "high",
+                        "normal",
+                        "low"
+                    ],
+                    "example": "normal"
                 },
                 "schedule_at": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "2024-01-15T10:00:00Z"
                 },
                 "subject": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Ваш заказ подтверждён"
                 },
                 "template_id": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "550e8400-e29b-41d4-a716-446655440000"
                 },
                 "to": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "user@example.com"
                 },
                 "type": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "order_confirmation"
                 },
                 "user_id": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "user-456"
                 }
             }
         },
@@ -1407,22 +1466,34 @@ const docTemplate = `{
             ],
             "properties": {
                 "body_html": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "\u003cp\u003eСпасибо, {{.Name}}!\u003c/p\u003e"
                 },
                 "body_text": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Спасибо, {{.Name}}!"
                 },
                 "channel": {
-                    "type": "string"
+                    "type": "string",
+                    "enum": [
+                        "email",
+                        "sms",
+                        "push",
+                        "inapp"
+                    ],
+                    "example": "email"
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Подтверждение заказа v2"
                 },
                 "subject": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "Ваш заказ #{{.OrderID}} подтверждён"
                 },
                 "type": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "order_confirmation"
                 },
                 "variables": {
                     "type": "object",
@@ -1440,11 +1511,14 @@ const docTemplate = `{
                     }
                 },
                 "opt_outs": {
-                    "description": "type_pattern",
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "example": [
+                        "promo_*",
+                        "newsletter"
+                    ]
                 },
                 "quiet_hours": {
                     "$ref": "#/definitions/dto.QuietHoursDTO"
@@ -1452,22 +1526,30 @@ const docTemplate = `{
             }
         },
         "handler.createClientRequest": {
+            "description": "Допустимые значения scopes: notifications:write, notifications:read, bulk:write, templates:write, templates:read, preferences:write, preferences:read, attachments:write",
             "type": "object",
             "properties": {
                 "client_id": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "my-service"
                 },
                 "client_secret": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "supersecret"
                 },
                 "name": {
-                    "type": "string"
+                    "type": "string",
+                    "example": "My Service"
                 },
                 "scopes": {
                     "type": "array",
                     "items": {
                         "type": "string"
-                    }
+                    },
+                    "example": [
+                        "notifications:write",
+                        "notifications:read"
+                    ]
                 }
             }
         },
@@ -1507,20 +1589,16 @@ const docTemplate = `{
         }
     },
     "securityDefinitions": {
+        "AdminKey": {
+            "type": "apiKey",
+            "name": "X-Admin-Key",
+            "in": "header"
+        },
         "BearerAuth": {
-            "type": "oauth2",
-            "flow": "application",
-            "tokenUrl": "/v1/oauth/token",
-            "scopes": {
-                "attachments:write": "Загрузка вложений",
-                "bulk:write": "Массовые рассылки",
-                "notifications:read": "Чтение уведомлений",
-                "notifications:write": "Отправка уведомлений",
-                "preferences:read": "Чтение настроек пользователя",
-                "preferences:write": "Управление настройками пользователя",
-                "templates:read": "Чтение шаблонов",
-                "templates:write": "Управление шаблонами"
-            }
+            "description": "Вставьте JWT токен в формате: Bearer {token}",
+            "type": "apiKey",
+            "name": "Authorization",
+            "in": "header"
         }
     }
 }`

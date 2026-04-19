@@ -4,34 +4,33 @@ import (
 	"context"
 	"fmt"
 	"time"
-
-	"github.com/redis/go-redis/v9"
 )
+
+// Counter — абстракция над Redis для атомарного инкремента со сроком жизни.
+type Counter interface {
+	IncrExpire(ctx context.Context, key string, ttl time.Duration) (int64, error)
+}
 
 // Limiter реализует Redis sliding window rate limiter.
 // Использует INCR + EXPIRE — счётчик на окно.
 type Limiter struct {
-	redis  *redis.Client
-	limit  int           // максимальное количество запросов
-	window time.Duration // длина окна
+	store  Counter
+	limit  int
+	window time.Duration
 }
 
 // New создаёт Limiter.
-func New(redis *redis.Client, limit int, window time.Duration) *Limiter {
-	return &Limiter{redis: redis, limit: limit, window: window}
+func New(store Counter, limit int, window time.Duration) *Limiter {
+	return &Limiter{store: store, limit: limit, window: window}
 }
 
 // Allow возвращает true если пользователь в рамках лимита.
-// При ошибке Redis — fail open (возвращает true).
+// При ошибке хранилища — fail open (возвращает true).
 func (l *Limiter) Allow(ctx context.Context, userID string) (bool, error) {
 	key := fmt.Sprintf("ratelimit:%s", userID)
-
-	pipe := l.redis.Pipeline()
-	incr := pipe.Incr(ctx, key)
-	pipe.Expire(ctx, key, l.window)
-	if _, err := pipe.Exec(ctx); err != nil {
-		return true, err // fail open при ошибке Redis
+	count, err := l.store.IncrExpire(ctx, key, l.window)
+	if err != nil {
+		return true, err // fail open при ошибке
 	}
-
-	return incr.Val() <= int64(l.limit), nil
+	return count <= int64(l.limit), nil
 }

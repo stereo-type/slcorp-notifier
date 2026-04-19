@@ -15,13 +15,21 @@ import (
 	"notifier/internal/domain"
 	kafkamsg "notifier/internal/infra/kafka"
 	outboxpkg "notifier/internal/infra/outbox"
-	"notifier/internal/storage/postgres"
 )
 
 const tracerName = "notifier/notification"
 
 // ErrRateLimitExceeded возвращается когда пользователь превысил частотный лимит.
 var ErrRateLimitExceeded = fmt.Errorf("rate limit exceeded")
+
+// ErrTemplateNotFound возвращается когда template_id не найден.
+var ErrTemplateNotFound = fmt.Errorf("template not found")
+
+// NotificationStore — интерфейс хранилища для сервиса уведомлений.
+type NotificationStore interface {
+	CreateNotificationBundle(ctx context.Context, n *domain.Notification, channels []*domain.NotificationChannel, events []*outboxpkg.Event) error
+	TemplateExists(ctx context.Context, id uuid.UUID) (bool, error)
+}
 
 // Deduplicator проверяет и регистрирует ключи идемпотентности.
 type Deduplicator interface {
@@ -65,7 +73,7 @@ type SendResponse struct {
 
 // Service — основной сервис отправки уведомлений.
 type Service struct {
-	store       postgres.NotificationStore
+	store       NotificationStore
 	dedup       Deduplicator
 	resolver    ChannelResolver
 	rateLimiter RateLimiter // nil — rate limiting отключён
@@ -74,7 +82,7 @@ type Service struct {
 
 // New создаёт Service.
 func New(
-	store postgres.NotificationStore,
+	store NotificationStore,
 	dedup Deduplicator,
 	resolver ChannelResolver,
 	logger *zap.Logger,
@@ -132,7 +140,19 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 		}
 	}
 
-	// 2. Resolve channels
+	// 2. Проверить template_id если передан
+	if req.TemplateID != nil {
+		exists, err := s.store.TemplateExists(ctx, *req.TemplateID)
+		if err != nil {
+			span.RecordError(err)
+			return nil, fmt.Errorf("check template: %w", err)
+		}
+		if !exists {
+			return nil, ErrTemplateNotFound
+		}
+	}
+
+	// 4. Resolve channels
 	channels := req.Channels
 	if len(channels) == 0 {
 		var err error
@@ -144,7 +164,7 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 		}
 	}
 
-	// 3. Создать объект уведомления
+	// 5. Создать объект уведомления
 	now := time.Now().UTC()
 	notif := &domain.Notification{
 		ID:             uuid.New(),
@@ -165,7 +185,7 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 
 	span.SetAttributes(attribute.String("notification_id", notif.ID.String()))
 
-	// 4. Создать записи каналов
+	// 6. Создать записи каналов
 	channelRecs := make([]*domain.NotificationChannel, 0, len(channels))
 	for _, ch := range channels {
 		channelRec := &domain.NotificationChannel{
@@ -179,20 +199,20 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 		channelRecs = append(channelRecs, channelRec)
 	}
 
-	// 5. Собрать outbox-события (только для не-scheduled уведомлений)
+	// 7. Собрать outbox-события (только для не-scheduled уведомлений)
 	var outboxEvents []*outboxpkg.Event
 	if req.ScheduledAt == nil {
 		outboxEvents = s.buildOutboxEvents(notif, channelRecs, req)
 	}
 
-	// 6. Атомарно сохранить всё в БД
+	// 8. Атомарно сохранить всё в БД
 	if err := s.store.CreateNotificationBundle(ctx, notif, channelRecs, outboxEvents); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "create notification bundle failed")
 		return nil, fmt.Errorf("create notification bundle: %w", err)
 	}
 
-	// 7. Зарегистрировать idempotency key
+	// 9. Зарегистрировать idempotency key
 	if req.IdempotencyKey != "" {
 		if err := s.dedup.Register(ctx, req.IdempotencyKey, notif.ID.String()); err != nil {
 			s.logger.Warn("register idempotency key failed", zap.Error(err))
@@ -228,6 +248,7 @@ func (s *Service) buildOutboxEvents(notif *domain.Notification, channels []*doma
 
 		msg := kafkamsg.Message{
 			NotificationID: notif.ID.String(),
+			ChannelID:      ch.ID.String(),
 			UserID:         notif.UserID,
 			Channel:        string(ch.Channel),
 			Priority:       string(notif.Priority),

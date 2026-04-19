@@ -1,4 +1,4 @@
-.PHONY: build test lint fmt vet docker-up docker-down migrate-up migrate-down check dev-api dev-worker
+.PHONY: build test lint fmt vet docker-up docker-down migrate-up migrate-down check dev-api dev-worker swagger
 include .env
 export
 
@@ -56,6 +56,10 @@ logs-%:
 
 recreate:
 	docker compose up -d --build --force-recreate
+
+# Swagger
+swagger:
+	swag init -g cmd/api/main.go -o docs
 
 # Миграции
 migrate-up:

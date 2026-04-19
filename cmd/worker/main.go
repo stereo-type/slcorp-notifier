@@ -176,7 +176,8 @@ func run() error {
 	bulkW := bulkworker.New(bulkConsumer, notifService, bulkStore, logger)
 
 	// Scheduler (отложенная отправка)
-	sched := scheduler.New(store, dlqProducer, logger)
+	sched := scheduler.New(store, dlqProducer, logger).
+		WithLeaderElection(redisstore.NewLocker(redisClient))
 
 	// Graceful shutdown
 	stop := make(chan os.Signal, 1)

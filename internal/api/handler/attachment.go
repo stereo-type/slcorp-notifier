@@ -50,7 +50,7 @@ func NewAttachmentHandler(s3 S3Client, store AttachmentStore) *AttachmentHandler
 func (h *AttachmentHandler) Presign(w http.ResponseWriter, r *http.Request) {
 	var req dto.PresignRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeError(w, http.StatusBadRequest, "invalid request body")
+		writeError(w, http.StatusBadRequest, "invalid request body: "+err.Error())
 		return
 	}
 	if err := validate.Struct(&req); err != nil {

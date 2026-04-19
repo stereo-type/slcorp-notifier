@@ -13,7 +13,6 @@ import (
 	"notifier/internal/domain"
 	kafkamsg "notifier/internal/infra/kafka"
 	"notifier/internal/provider"
-	"notifier/internal/storage/postgres"
 )
 
 const (
@@ -25,12 +24,18 @@ type KafkaConsumer interface {
 	Consume(ctx context.Context, handler kafkamsg.HandlerFunc) error
 }
 
+// NotificationStore обновляет статусы доставки.
+type NotificationStore interface {
+	UpdateChannelStatus(ctx context.Context, id uuid.UUID, status domain.Status, provider, externalID, errMsg string) error
+	UpdateNotificationStatus(ctx context.Context, id uuid.UUID, status domain.Status) error
+}
+
 // DLQWorker читает из notifications.dlq и повторно пытается доставить уведомления.
 // При исчерпании попыток маркирует канал как permanently_failed.
 type DLQWorker struct {
 	consumer   KafkaConsumer
 	registry   *provider.Registry
-	store      postgres.NotificationStore
+	store      NotificationStore
 	logger     *zap.Logger
 	maxRetries int
 }
@@ -39,7 +44,7 @@ type DLQWorker struct {
 func New(
 	consumer KafkaConsumer,
 	registry *provider.Registry,
-	store postgres.NotificationStore,
+	store NotificationStore,
 	logger *zap.Logger,
 ) *DLQWorker {
 	return &DLQWorker{
@@ -70,12 +75,13 @@ func (w *DLQWorker) handle(ctx context.Context, msg kafkamsg.ConsumedMessage) er
 		return nil // не блокируем очередь на битом сообщении
 	}
 
-	channelID, err := uuid.Parse(km.NotificationID)
+	channelID, err := uuid.Parse(km.ChannelID)
 	if err != nil {
-		w.logger.Error("dlq: parse notification_id", zap.Error(err))
+		w.logger.Error("dlq: parse channel_id", zap.Error(err))
 		return nil
 	}
 
+	notifID, _ := uuid.Parse(km.NotificationID)
 	ch := domain.Channel(km.Channel)
 	providers := w.registry.Get(ch)
 	if len(providers) == 0 {
@@ -85,6 +91,7 @@ func (w *DLQWorker) handle(ctx context.Context, msg kafkamsg.ConsumedMessage) er
 		)
 		_ = w.store.UpdateChannelStatus(ctx, channelID, domain.StatusPermanentlyFailed, "", "",
 			fmt.Sprintf("no providers for channel: %s", km.Channel))
+		_ = w.store.UpdateNotificationStatus(ctx, notifID, domain.StatusPermanentlyFailed)
 		return nil
 	}
 
@@ -111,6 +118,7 @@ func (w *DLQWorker) handle(ctx context.Context, msg kafkamsg.ConsumedMessage) er
 
 		// Успех
 		_ = w.store.UpdateChannelStatus(ctx, channelID, domain.StatusDelivered, p.Name(), extID, "")
+		_ = w.store.UpdateNotificationStatus(ctx, notifID, domain.StatusDelivered)
 		w.logger.Info("dlq: notification re-delivered",
 			zap.String("notification_id", km.NotificationID),
 			zap.String("channel", km.Channel),
@@ -126,6 +134,7 @@ func (w *DLQWorker) handle(ctx context.Context, msg kafkamsg.ConsumedMessage) er
 		errMsg = fmt.Sprintf("%s: %v", errMsg, lastErr)
 	}
 	_ = w.store.UpdateChannelStatus(ctx, channelID, domain.StatusPermanentlyFailed, "", "", errMsg)
+	_ = w.store.UpdateNotificationStatus(ctx, notifID, domain.StatusPermanentlyFailed)
 	w.logger.Error("dlq: all providers exhausted, marking permanently_failed",
 		zap.String("notification_id", km.NotificationID),
 		zap.String("channel", km.Channel),
