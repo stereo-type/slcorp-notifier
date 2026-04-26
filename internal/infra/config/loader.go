@@ -25,6 +25,7 @@ func Load() (*Config, error) {
 	v.SetDefault("server.jwt_secret", "change-me-in-production")
 	v.SetDefault("server.jwt_expiry", "1h")
 	v.SetDefault("server.admin_key", "")
+	v.SetDefault("server.otel_endpoint", "")
 	v.SetDefault("postgres.dsn", "")
 	v.SetDefault("postgres.max_open_conns", 25)
 	v.SetDefault("postgres.max_idle_conns", 5)

@@ -51,9 +51,16 @@ type S3Config struct {
 }
 
 type ProvidersConfig struct {
-	Email EmailProvidersConfig `mapstructure:"email"`
-	SMS   SMSProvidersConfig   `mapstructure:"sms"`
-	Push  PushProvidersConfig  `mapstructure:"push"`
+	Email    EmailProvidersConfig    `mapstructure:"email"`
+	SMS      SMSProvidersConfig      `mapstructure:"sms"`
+	Push     PushProvidersConfig     `mapstructure:"push"`
+	Telegram TelegramProvidersConfig `mapstructure:"telegram"`
+}
+
+type TelegramProvidersConfig struct {
+	BotToken      string `mapstructure:"bot_token"`
+	BotUsername   string `mapstructure:"bot_username"`
+	WebhookSecret string `mapstructure:"webhook_secret"`
 }
 
 type EmailProvidersConfig struct {
@@ -97,7 +104,7 @@ type FCMConfig struct {
 }
 
 type ClickHouseConfig struct {
-	Addr     string `mapstructure:"addr"`     // host:port (native, default 9000)
+	Addr     string `mapstructure:"addr"` // host:port (native, default 9000)
 	Database string `mapstructure:"database"`
 	Username string `mapstructure:"username"`
 	Password string `mapstructure:"password"`
