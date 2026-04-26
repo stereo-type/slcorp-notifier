@@ -15,7 +15,7 @@ func TestChannelIsValid(t *testing.T) {
 		{domain.ChannelSMS, true},
 		{domain.ChannelPush, true},
 		{domain.ChannelInApp, true},
-		{"telegram", false},
+		{domain.ChannelTelegram, true},
 		{"", false},
 	}
 	for _, tt := range tests {

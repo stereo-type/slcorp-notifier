@@ -8,7 +8,8 @@ type Message struct {
 	UserID         string
 	Channel        Channel
 	Priority       Priority
-	To             string
+	To             string  // сохраняется для обратной совместимости провайдеров
+	Contact        Contact // типизированный адрес доставки
 	Subject        string
 	BodyHTML       string
 	BodyText       string
