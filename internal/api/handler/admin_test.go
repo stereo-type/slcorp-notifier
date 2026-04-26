@@ -8,10 +8,11 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/go-chi/chi/v5"
-	"github.com/stretchr/testify/require"
 	"notifier/internal/api/handler"
 	"notifier/internal/domain"
+
+	"github.com/go-chi/chi/v5"
+	"github.com/stretchr/testify/require"
 )
 
 type stubAdminStore struct {

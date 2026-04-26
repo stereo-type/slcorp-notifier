@@ -142,11 +142,11 @@ func TestGetBulkStatus_Success(t *testing.T) {
 
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(sdk.BulkStatus{ //nolint:errcheck
-			BulkID:  bulkID,
-			Status:  "completed",
-			Total:   100,
-			Sent:    95,
-			Failed:  5,
+			BulkID: bulkID,
+			Status: "completed",
+			Total:  100,
+			Sent:   95,
+			Failed: 5,
 		})
 	}))
 	defer srv.Close()

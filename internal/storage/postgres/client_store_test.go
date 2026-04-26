@@ -4,9 +4,10 @@ import (
 	"context"
 	"testing"
 
-	"github.com/stretchr/testify/require"
 	"notifier/internal/domain"
 	"notifier/internal/storage/postgres"
+
+	"github.com/stretchr/testify/require"
 )
 
 func TestClientStore_CreateAndGet(t *testing.T) {

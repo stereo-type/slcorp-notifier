@@ -9,6 +9,7 @@ import (
 	"github.com/redis/go-redis/v9"
 
 	"notifier/internal/core/ratelimit"
+	redisstore "notifier/internal/storage/redis"
 )
 
 func newTestLimiter(t *testing.T, limit int, window time.Duration) (*ratelimit.Limiter, *miniredis.Miniredis) {
@@ -22,7 +23,7 @@ func newTestLimiter(t *testing.T, limit int, window time.Duration) (*ratelimit.L
 	client := redis.NewClient(&redis.Options{Addr: mr.Addr()})
 	t.Cleanup(func() { _ = client.Close() })
 
-	return ratelimit.New(client, limit, window), mr
+	return ratelimit.New(redisstore.NewRateCounter(client), limit, window), mr
 }
 
 func TestLimiter_Allow_WithinLimit(t *testing.T) {

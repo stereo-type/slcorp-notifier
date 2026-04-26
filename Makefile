@@ -1,4 +1,4 @@
-.PHONY: build test lint fmt vet docker-up docker-down migrate-up migrate-down check dev-api dev-worker swagger
+.PHONY: build test lint fmt vet docker-up docker-down migrate-up migrate-down check dev-api dev-worker swagger profile
 include .env
 export
 
@@ -60,6 +60,21 @@ recreate:
 # Swagger
 swagger:
 	swag init -g cmd/api/main.go -o docs
+
+# Профайлер — запустить Jaeger и открыть UI
+# Jaeger покажет все HTTP и gRPC запросы с деревом спанов внутри каждого:
+# SQL запросы (с текстом запроса), Redis команды, длительность каждого шага.
+profile:
+	docker compose up -d jaeger
+	@echo "Jaeger запущен. Открываю http://localhost:16686"
+	@sleep 1
+	@xdg-open http://localhost:16686 2>/dev/null || open http://localhost:16686 2>/dev/null || echo "Открой в браузере: http://localhost:16686"
+	@echo ""
+	@echo "Как пользоваться:"
+	@echo "  1. Запусти: make dev-api"
+	@echo "  2. Сделай несколько запросов к API"
+	@echo "  3. В Jaeger UI выбери Service: notifier-api → нажми 'Find Traces'"
+	@echo "  4. Кликни на любой trace — увидишь дерево: HTTP → SQL запросы → Redis вызовы"
 
 # Миграции
 migrate-up:

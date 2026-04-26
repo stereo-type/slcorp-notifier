@@ -129,10 +129,10 @@ func (s *NotificationServer) GetBulkStatus(ctx context.Context, req *pb.GetBulkS
 	}
 
 	return &pb.GetBulkStatusResponse{
-		BulkId:  job.ID.String(),
-		Status:  job.Status,
-		Total:   int32(job.Total),
-		Sent:    int32(job.Sent),
-		Failed:  int32(job.Failed),
+		BulkId: job.ID.String(),
+		Status: job.Status,
+		Total:  int32(job.Total),
+		Sent:   int32(job.Sent),
+		Failed: int32(job.Failed),
 	}, nil
 }

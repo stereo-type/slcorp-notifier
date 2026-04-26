@@ -104,7 +104,7 @@ func TestRender_CacheHit(t *testing.T) {
 	// If the renderer re-compiles, this will fail.  If it uses the cache, it succeeds.
 	tpl2 := &domain.Template{
 		ID:      id,
-		Version: 1,         // same version → same cache key
+		Version: 1,           // same version → same cache key
 		Subject: "{{invalid", // deliberately broken
 	}
 

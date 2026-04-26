@@ -112,15 +112,15 @@ func newTemplateHandler(store *stubTemplateStore) *handler.TemplateHandler {
 
 func sampleTemplate() *domain.Template {
 	return &domain.Template{
-		ID:       uuid.New(),
-		Name:     "Welcome",
-		Type:     "welcome",
-		Channel:  domain.ChannelEmail,
-		Version:  1,
-		Subject:  "Hello {{.name}}",
-		BodyHTML: "<p>Hello {{.name}}</p>",
-		BodyText: "Hello {{.name}}",
-		IsActive: true,
+		ID:        uuid.New(),
+		Name:      "Welcome",
+		Type:      "welcome",
+		Channel:   domain.ChannelEmail,
+		Version:   1,
+		Subject:   "Hello {{.name}}",
+		BodyHTML:  "<p>Hello {{.name}}</p>",
+		BodyText:  "Hello {{.name}}",
+		IsActive:  true,
 		CreatedAt: time.Now().UTC(),
 		UpdatedAt: time.Now().UTC(),
 	}

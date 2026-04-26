@@ -69,6 +69,7 @@ func (m *mockStore) DeleteOptOut(_ context.Context, _, _ string) error { return 
 func (m *mockStore) ListScheduledNotifications(_ context.Context, _ time.Time, _ int) ([]*domain.Notification, error) {
 	return nil, nil
 }
+func (m *mockStore) TemplateExists(_ context.Context, _ uuid.UUID) (bool, error) { return true, nil }
 func (m *mockStore) CreateNotificationBundle(_ context.Context, _ *domain.Notification, _ []*domain.NotificationChannel, _ []*outboxpkg.Event) error {
 	return nil
 }
@@ -92,7 +93,7 @@ func (m *mockBulkStore) UpdateBulkJobStatus(_ context.Context, _ uuid.UUID, _ st
 type noopDedup struct{}
 
 func (n *noopDedup) Check(_ context.Context, _ string) (string, bool, error) { return "", false, nil }
-func (n *noopDedup) Register(_ context.Context, _, _ string) error            { return nil }
+func (n *noopDedup) Register(_ context.Context, _, _ string) error           { return nil }
 
 type noopResolver struct{}
 

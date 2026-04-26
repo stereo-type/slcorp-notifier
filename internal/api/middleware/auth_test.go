@@ -7,10 +7,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/require"
 	"notifier/internal/api/middleware"
 	"notifier/internal/core/auth"
 	"notifier/internal/domain"
+
+	"github.com/stretchr/testify/require"
 )
 
 type stubGetter struct{ client *domain.Client }

@@ -17,9 +17,9 @@ import (
 // --- mocks ---
 
 type mockSchedulerStore struct {
-	scheduled    []*domain.Notification
-	channels     map[uuid.UUID][]*domain.NotificationChannel
-	updatedIDs   []uuid.UUID
+	scheduled     []*domain.Notification
+	channels      map[uuid.UUID][]*domain.NotificationChannel
+	updatedIDs    []uuid.UUID
 	updatedStatus domain.Status
 }
 

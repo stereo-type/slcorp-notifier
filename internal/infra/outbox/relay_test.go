@@ -14,10 +14,10 @@ import (
 // --- mocks ---
 
 type mockStore struct {
-	events    []*outbox.Event
-	marked    []uuid.UUID
-	listErr   error
-	markErr   error
+	events  []*outbox.Event
+	marked  []uuid.UUID
+	listErr error
+	markErr error
 }
 
 func (m *mockStore) CreateEvent(_ context.Context, e *outbox.Event) error {

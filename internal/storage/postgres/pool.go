@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 // NewPool создаёт pgxpool.Pool с настройками из конфига.
+// Трассирует SQL запросы через OpenTelemetry если трейсер инициализирован.
 func NewPool(ctx context.Context, dsn string, maxOpen, maxIdle int, maxLifetime time.Duration) (*pgxpool.Pool, error) {
 	cfg, err := pgxpool.ParseConfig(dsn)
 	if err != nil {
@@ -18,6 +20,7 @@ func NewPool(ctx context.Context, dsn string, maxOpen, maxIdle int, maxLifetime 
 	cfg.MaxConns = int32(maxOpen) //nolint:gosec
 	cfg.MinConns = int32(maxIdle) //nolint:gosec
 	cfg.MaxConnLifetime = maxLifetime
+	cfg.ConnConfig.Tracer = otelpgx.NewTracer()
 
 	pool, err := pgxpool.NewWithConfig(ctx, cfg)
 	if err != nil {

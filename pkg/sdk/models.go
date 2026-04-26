@@ -4,17 +4,17 @@ import "time"
 
 // SendRequest — запрос на отправку уведомления.
 type SendRequest struct {
-	IdempotencyKey string            `json:"idempotency_key,omitempty"`
-	UserID         string            `json:"user_id"`
-	Type           string            `json:"type"`
-	Priority       string            `json:"priority,omitempty"`
-	Channels       []string          `json:"channels,omitempty"`
-	To             string            `json:"to,omitempty"`
-	Subject        string            `json:"subject,omitempty"`
-	BodyHTML       string            `json:"body_html,omitempty"`
-	BodyText       string            `json:"body_text,omitempty"`
-	Data           map[string]any    `json:"data,omitempty"`
-	ScheduledAt    *time.Time        `json:"scheduled_at,omitempty"`
+	IdempotencyKey string         `json:"idempotency_key,omitempty"`
+	UserID         string         `json:"user_id"`
+	Type           string         `json:"type"`
+	Priority       string         `json:"priority,omitempty"`
+	Channels       []string       `json:"channels,omitempty"`
+	To             string         `json:"to,omitempty"`
+	Subject        string         `json:"subject,omitempty"`
+	BodyHTML       string         `json:"body_html,omitempty"`
+	BodyText       string         `json:"body_text,omitempty"`
+	Data           map[string]any `json:"data,omitempty"`
+	ScheduledAt    *time.Time     `json:"scheduled_at,omitempty"`
 }
 
 // SendResponse — ответ на запрос отправки уведомления.
@@ -36,11 +36,11 @@ type Notification struct {
 
 // BulkRequest — запрос на bulk рассылку.
 type BulkRequest struct {
-	IdempotencyKey string            `json:"idempotency_key,omitempty"`
-	Type           string            `json:"type"`
-	TemplateID     string            `json:"template_id,omitempty"`
-	Data           map[string]any    `json:"data,omitempty"`
-	Recipients     []BulkRecipient   `json:"recipients"`
+	IdempotencyKey string          `json:"idempotency_key,omitempty"`
+	Type           string          `json:"type"`
+	TemplateID     string          `json:"template_id,omitempty"`
+	Data           map[string]any  `json:"data,omitempty"`
+	Recipients     []BulkRecipient `json:"recipients"`
 }
 
 // BulkRecipient — получатель в bulk рассылке.

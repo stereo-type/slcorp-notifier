@@ -14,44 +14,43 @@ import (
 	"go.opentelemetry.io/otel/trace/noop"
 )
 
-// InitTracer инициализирует OTel TracerProvider с OTLP gRPC экспортером.
-// Возвращает функцию shutdown, которую нужно вызвать при завершении.
-// Если endpoint пустой — устанавливается noop провайдер (graceful degradation).
-func InitTracer(ctx context.Context, serviceName, endpoint string) (func(context.Context) error, error) {
-	if endpoint == "" {
-		// noop — трейсинг отключён, не ломаем сервис
+// InitTracer инициализирует OTel TracerProvider.
+// extra — дополнительные экспортеры (например встроенный профайлер).
+// Если endpoint пустой — регистрируются только extra экспортеры (без Jaeger).
+func InitTracer(ctx context.Context, serviceName, endpoint string, extra ...sdktrace.SpanExporter) (func(context.Context) error, error) {
+	res := resource.NewWithAttributes(
+		semconv.SchemaURL,
+		semconv.ServiceName(serviceName),
+	)
+
+	var opts []sdktrace.TracerProviderOption
+	opts = append(opts, sdktrace.WithResource(res))
+
+	if endpoint != "" {
+		exp, err := otlptracegrpc.New(ctx,
+			otlptracegrpc.WithEndpoint(endpoint),
+			otlptracegrpc.WithInsecure(),
+			otlptracegrpc.WithRetry(otlptracegrpc.RetryConfig{Enabled: false}),
+		)
+		if err != nil {
+			return nil, fmt.Errorf("create otlp exporter: %w", err)
+		}
+		opts = append(opts, sdktrace.WithBatcher(exp))
+	}
+
+	for _, e := range extra {
+		opts = append(opts, sdktrace.WithSyncer(e))
+	}
+
+	if endpoint == "" && len(extra) == 0 {
 		otel.SetTracerProvider(noop.NewTracerProvider())
 		otel.SetTextMapPropagator(propagation.TraceContext{})
 		return func(_ context.Context) error { return nil }, nil
 	}
 
-	exporter, err := otlptracegrpc.New(ctx,
-		otlptracegrpc.WithEndpoint(endpoint),
-		otlptracegrpc.WithInsecure(),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create otlp exporter: %w", err)
-	}
-
-	res, err := resource.Merge(
-		resource.Default(),
-		resource.NewWithAttributes(
-			semconv.SchemaURL,
-			semconv.ServiceName(serviceName),
-		),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("create otel resource: %w", err)
-	}
-
-	tp := sdktrace.NewTracerProvider(
-		sdktrace.WithBatcher(exporter),
-		sdktrace.WithResource(res),
-	)
-
+	tp := sdktrace.NewTracerProvider(opts...)
 	otel.SetTracerProvider(tp)
 	otel.SetTextMapPropagator(propagation.TraceContext{})
-
 	return tp.Shutdown, nil
 }
 

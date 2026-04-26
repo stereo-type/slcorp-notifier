@@ -90,8 +90,8 @@ func New(store PreferencesStore, cache CacheStore, defaults []domain.Channel) *R
 
 // ResolveResult содержит результат разрешения каналов.
 type ResolveResult struct {
-	Channels       []domain.Channel
-	QuietHoursEnd  *time.Time // не nil, если текущее время в тихих часах
+	Channels      []domain.Channel
+	QuietHoursEnd *time.Time // не nil, если текущее время в тихих часах
 }
 
 // Resolve возвращает список каналов для доставки уведомления пользователю.

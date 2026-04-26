@@ -10,10 +10,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/stretchr/testify/require"
 	"notifier/internal/api/handler"
 	"notifier/internal/core/auth"
 	"notifier/internal/domain"
+
+	"github.com/stretchr/testify/require"
 )
 
 type stubClientStore struct {

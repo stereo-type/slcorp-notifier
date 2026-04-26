@@ -14,9 +14,9 @@ import (
 )
 
 const (
-	batchSize    = 500
-	batchPause   = 100 * time.Millisecond
-	errorThresh  = 0.10 // 10%
+	batchSize   = 500
+	batchPause  = 100 * time.Millisecond
+	errorThresh = 0.10 // 10%
 )
 
 // KafkaConsumer читает сообщения из Kafka.
@@ -31,10 +31,10 @@ type NotificationService interface {
 
 // BulkWorker читает из notifications.bulk и fan-out'ит уведомления.
 type BulkWorker struct {
-	consumer    KafkaConsumer
-	notifSvc    NotificationService
-	bulkStore   postgres.BulkJobStore
-	logger      *zap.Logger
+	consumer  KafkaConsumer
+	notifSvc  NotificationService
+	bulkStore postgres.BulkJobStore
+	logger    *zap.Logger
 }
 
 // New создаёт BulkWorker.

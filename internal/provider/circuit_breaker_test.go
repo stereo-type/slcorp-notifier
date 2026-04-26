@@ -20,8 +20,8 @@ type failingProvider struct {
 	err   error
 }
 
-func (p *failingProvider) Name() string                { return p.name }
-func (p *failingProvider) Channel() domain.Channel     { return domain.ChannelEmail }
+func (p *failingProvider) Name() string                        { return p.name }
+func (p *failingProvider) Channel() domain.Channel             { return domain.ChannelEmail }
 func (p *failingProvider) HealthCheck(_ context.Context) error { return nil }
 func (p *failingProvider) Send(_ context.Context, _ *domain.Message) (string, error) {
 	p.calls++
@@ -34,8 +34,8 @@ type successProvider struct {
 	calls int
 }
 
-func (p *successProvider) Name() string                { return p.name }
-func (p *successProvider) Channel() domain.Channel     { return domain.ChannelEmail }
+func (p *successProvider) Name() string                        { return p.name }
+func (p *successProvider) Channel() domain.Channel             { return domain.ChannelEmail }
 func (p *successProvider) HealthCheck(_ context.Context) error { return nil }
 func (p *successProvider) Send(_ context.Context, _ *domain.Message) (string, error) {
 	p.calls++
