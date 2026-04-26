@@ -198,12 +198,14 @@ func (w *EmailWorker) writeEvent(ctx context.Context, km *kafkamsg.Message, prov
 
 func kafkaToDomain(km *kafkamsg.Message) *domain.Message {
 	notifID, _ := uuid.Parse(km.NotificationID)
+	contact := domain.ContactFromKafka(km.ContactType, km.To, km.ContactData)
 	return &domain.Message{
 		NotificationID: notifID,
 		UserID:         km.UserID,
 		Channel:        domain.Channel(km.Channel),
 		Priority:       domain.Priority(km.Priority),
-		To:             km.To,
+		To:             contact.PrimaryAddress(),
+		Contact:        contact,
 		Subject:        km.Subject,
 		BodyHTML:       km.BodyHTML,
 		BodyText:       km.BodyText,

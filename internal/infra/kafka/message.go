@@ -4,18 +4,20 @@ import "time"
 
 // Message — схема сообщения публикуемого в Kafka топики уведомлений.
 type Message struct {
-	NotificationID string       `json:"notification_id"`
-	ChannelID      string       `json:"channel_id"`
-	UserID         string       `json:"user_id"`
-	Channel        string       `json:"channel"`
-	Priority       string       `json:"priority"`
-	To             string       `json:"to"`
-	Subject        string       `json:"subject,omitempty"`
-	BodyHTML       string       `json:"body_html,omitempty"`
-	BodyText       string       `json:"body_text,omitempty"`
-	Attachments    []Attachment `json:"attachments,omitempty"`
-	Metadata       Metadata     `json:"metadata"`
-	CreatedAt      time.Time    `json:"created_at"`
+	NotificationID string            `json:"notification_id"`
+	ChannelID      string            `json:"channel_id"`
+	UserID         string            `json:"user_id"`
+	Channel        string            `json:"channel"`
+	Priority       string            `json:"priority"`
+	To             string            `json:"to"`
+	ContactType    string            `json:"contact_type,omitempty"`
+	ContactData    map[string]string `json:"contact_data,omitempty"`
+	Subject        string            `json:"subject,omitempty"`
+	BodyHTML       string            `json:"body_html,omitempty"`
+	BodyText       string            `json:"body_text,omitempty"`
+	Attachments    []Attachment      `json:"attachments,omitempty"`
+	Metadata       Metadata          `json:"metadata"`
+	CreatedAt      time.Time         `json:"created_at"`
 }
 
 type Attachment struct {
