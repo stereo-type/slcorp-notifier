@@ -65,6 +65,7 @@ func (m *mockStore) DeleteOptOut(_ context.Context, _, _ string) error { return 
 func (m *mockStore) ListScheduledNotifications(_ context.Context, _ time.Time, _ int) ([]*domain.Notification, error) {
 	return nil, nil
 }
+func (m *mockStore) TemplateExists(_ context.Context, _ uuid.UUID) (bool, error) { return true, nil }
 func (m *mockStore) CreateNotificationBundle(_ context.Context, n *domain.Notification, channels []*domain.NotificationChannel, events []*outboxpkg.Event) error {
 	m.created = append(m.created, n)
 	m.channels = append(m.channels, channels...)

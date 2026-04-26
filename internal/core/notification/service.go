@@ -58,7 +58,8 @@ type SendRequest struct {
 	Data           map[string]any
 	ScheduledAt    *time.Time
 	// Уже отрендеренный контент (используется если TemplateID не задан)
-	To       string
+	Contact  domain.Contact // опциональный типизированный контакт
+	To       string         // устаревшее, используется если Contact == nil
 	Subject  string
 	BodyHTML string
 	BodyText string
@@ -71,13 +72,19 @@ type SendResponse struct {
 	Channels       []domain.Channel
 }
 
+// ContactLookup находит контакт пользователя по типу канала.
+type ContactLookup interface {
+	GetByUserIDAndType(ctx context.Context, userID string, contactType domain.ContactType) (domain.Contact, error)
+}
+
 // Service — основной сервис отправки уведомлений.
 type Service struct {
-	store       NotificationStore
-	dedup       Deduplicator
-	resolver    ChannelResolver
-	rateLimiter RateLimiter // nil — rate limiting отключён
-	logger      *zap.Logger
+	store        NotificationStore
+	dedup        Deduplicator
+	resolver     ChannelResolver
+	rateLimiter  RateLimiter  // nil — rate limiting отключён
+	contactStore ContactLookup // nil — автолукап контактов отключён
+	logger       *zap.Logger
 }
 
 // New создаёт Service.
@@ -98,6 +105,12 @@ func New(
 // WithRateLimiter подключает rate limiter к сервису.
 func (s *Service) WithRateLimiter(l RateLimiter) *Service {
 	s.rateLimiter = l
+	return s
+}
+
+// WithContactStore подключает автоматический поиск контактов пользователя.
+func (s *Service) WithContactStore(cs ContactLookup) *Service {
+	s.contactStore = cs
 	return s
 }
 
@@ -202,7 +215,7 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 	// 7. Собрать outbox-события (только для не-scheduled уведомлений)
 	var outboxEvents []*outboxpkg.Event
 	if req.ScheduledAt == nil {
-		outboxEvents = s.buildOutboxEvents(notif, channelRecs, req)
+		outboxEvents = s.buildOutboxEvents(ctx, notif, channelRecs, req)
 	}
 
 	// 8. Атомарно сохранить всё в БД
@@ -235,7 +248,7 @@ func (s *Service) Send(ctx context.Context, req *SendRequest) (*SendResponse, er
 }
 
 // buildOutboxEvents создаёт outbox-события для каждого канала уведомления.
-func (s *Service) buildOutboxEvents(notif *domain.Notification, channels []*domain.NotificationChannel, req *SendRequest) []*outboxpkg.Event {
+func (s *Service) buildOutboxEvents(ctx context.Context, notif *domain.Notification, channels []*domain.NotificationChannel, req *SendRequest) []*outboxpkg.Event {
 	events := make([]*outboxpkg.Event, 0, len(channels))
 	for _, ch := range channels {
 		topic := channelToTopic(ch.Channel)
@@ -246,13 +259,23 @@ func (s *Service) buildOutboxEvents(notif *domain.Notification, channels []*doma
 			continue
 		}
 
+		contact := s.resolveContact(ctx, req, ch.Channel)
+		contactType, contactData := domain.ContactToKafka(contact)
+
+		to := req.To
+		if contact != nil {
+			to = contact.PrimaryAddress()
+		}
+
 		msg := kafkamsg.Message{
 			NotificationID: notif.ID.String(),
 			ChannelID:      ch.ID.String(),
 			UserID:         notif.UserID,
 			Channel:        string(ch.Channel),
 			Priority:       string(notif.Priority),
-			To:             req.To,
+			To:             to,
+			ContactType:    contactType,
+			ContactData:    contactData,
 			Subject:        req.Subject,
 			BodyHTML:       req.BodyHTML,
 			BodyText:       req.BodyText,
@@ -296,6 +319,40 @@ func channelToTopic(ch domain.Channel) string {
 		return kafkamsg.TopicPush
 	case domain.ChannelInApp:
 		return kafkamsg.TopicInApp
+	case domain.ChannelTelegram:
+		return kafkamsg.TopicTelegram
+	}
+	return ""
+}
+
+// resolveContact возвращает Contact для данного канала.
+// Приоритет: явный Contact из req → автолукап из contactStore.
+func (s *Service) resolveContact(ctx context.Context, req *SendRequest, ch domain.Channel) domain.Contact {
+	if req.Contact != nil {
+		return req.Contact
+	}
+	if s.contactStore == nil {
+		return nil
+	}
+	ct := channelToContactType(ch)
+	if ct == "" {
+		return nil
+	}
+	c, err := s.contactStore.GetByUserIDAndType(ctx, req.UserID, ct)
+	if err != nil {
+		return nil
+	}
+	return c
+}
+
+func channelToContactType(ch domain.Channel) domain.ContactType {
+	switch ch {
+	case domain.ChannelEmail:
+		return domain.ContactTypeEmail
+	case domain.ChannelSMS:
+		return domain.ContactTypePhone
+	case domain.ChannelTelegram:
+		return domain.ContactTypeTelegram
 	}
 	return ""
 }
