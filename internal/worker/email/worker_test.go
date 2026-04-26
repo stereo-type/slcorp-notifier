@@ -109,10 +109,13 @@ func makeMessage(t *testing.T) kafkamsg.ConsumedMessage {
 	t.Helper()
 	km := kafkamsg.Message{
 		NotificationID: uuid.NewString(),
+		ChannelID:      uuid.NewString(),
 		UserID:         "usr-1",
 		Channel:        "email",
 		Priority:       "high",
 		To:             "user@example.com",
+		ContactType:    "email",
+		ContactData:    map[string]string{"address": "user@example.com"},
 		Subject:        "Test",
 		BodyText:       "Hello",
 		Metadata:       kafkamsg.Metadata{Type: "order.shipped", Attempt: 1, MaxAttempts: 1},

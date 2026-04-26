@@ -6,12 +6,14 @@ import (
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
-	"go.uber.org/zap"
 	httpSwagger "github.com/swaggo/http-swagger"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.uber.org/zap"
 
 	"notifier/internal/api/handler"
 	"notifier/internal/api/middleware"
 	"notifier/internal/core/auth"
+	"notifier/internal/infra/profiler"
 	"notifier/internal/infra/telemetry"
 )
 
@@ -21,6 +23,7 @@ func NewRouter(
 	adminKey string,
 	logger *zap.Logger,
 	metrics *telemetry.Metrics,
+	profilerHandler *profiler.Handler,
 	authHandler *handler.AuthHandler,
 	adminHandler *handler.AdminHandler,
 	notifHandler *handler.NotificationHandler,
@@ -30,12 +33,13 @@ func NewRouter(
 	templateHandler *handler.TemplateHandler,
 	attachmentHandler *handler.AttachmentHandler,
 	bulkHandler *handler.BulkHandler,
+	contactHandler *handler.ContactHandler,
+	telegramWebhook *handler.TelegramWebhookHandler,
 ) http.Handler {
 	r := chi.NewRouter()
 
 	// Глобальные middleware
 	r.Use(chimiddleware.Recoverer)
-	r.Use(middleware.Tracing)
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Logger(logger))
 	r.Use(middleware.Metrics(metrics))
@@ -43,7 +47,10 @@ func NewRouter(
 	// Публичные эндпоинты
 	r.Get("/healthz", healthHandler.Healthz)
 	r.Get("/readyz", healthHandler.Readyz)
+	r.Post("/telegram/webhook", telegramWebhook.Handle)
 	r.Handle("/metrics", promhttp.Handler())
+	r.Handle("/debug/profiler", profilerHandler)
+	r.Handle("/debug/profiler/*", profilerHandler)
 	r.Get("/api/doc/*", httpSwagger.Handler(
 		httpSwagger.URL("http://localhost:8087/docs/swagger.json"),
 		httpSwagger.DeepLinking(true),
@@ -88,7 +95,16 @@ func NewRouter(
 
 		r.With(middleware.RequireScope("bulk:write")).Post("/v1/notifications/bulk", bulkHandler.SendBulk)
 		r.With(middleware.RequireScope("notifications:read")).Get("/v1/notifications/bulk/{bulk_id}", bulkHandler.GetBulkStatus)
+
+		r.With(middleware.RequireScope("contacts:write")).Post("/v1/contacts", contactHandler.Create)
+		r.With(middleware.RequireScope("contacts:read")).Get("/v1/contacts", contactHandler.List)
+		r.With(middleware.RequireScope("contacts:write")).Delete("/v1/contacts/{id}", contactHandler.Delete)
+		r.With(middleware.RequireScope("contacts:write")).Post("/v1/contacts/telegram/link", contactHandler.GenerateLink)
 	})
 
-	return r
+	return otelhttp.NewHandler(r, "notifier-http",
+		otelhttp.WithSpanNameFormatter(func(_ string, req *http.Request) string {
+			return req.Method + " " + req.URL.Path
+		}),
+	)
 }

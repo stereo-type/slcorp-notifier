@@ -28,13 +28,16 @@ import (
 	"time"
 
 	goredis "github.com/redis/go-redis/v9"
+	"go.opentelemetry.io/contrib/instrumentation/google.golang.org/grpc/otelgrpc"
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
 
+	"notifier/internal/infra/profiler"
+
 	"notifier/internal/api"
-	"notifier/internal/api/handler"
 	grpcserver "notifier/internal/api/grpc"
 	pb "notifier/internal/api/grpc/pb/notification/v1"
+	"notifier/internal/api/handler"
 	"notifier/internal/core/auth"
 	"notifier/internal/core/dedup"
 	"notifier/internal/core/notification"
@@ -50,9 +53,11 @@ import (
 	"notifier/internal/infra/telemetry"
 	"notifier/internal/provider"
 	emailprovider "notifier/internal/provider/email"
+	tgprovider "notifier/internal/provider/telegram"
 	pgstore "notifier/internal/storage/postgres"
 	redisstore "notifier/internal/storage/redis"
 	inappworker "notifier/internal/worker/inapp"
+	tgworker "notifier/internal/worker/telegram"
 )
 
 // redisChecker адаптирует redis.Client к интерфейсу handler.Checker.
@@ -87,8 +92,15 @@ func run() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// OpenTelemetry tracer (noop если endpoint не задан)
-	shutdownTracer, err := telemetry.InitTracer(ctx, "notifier-api", cfg.Server.OtelEndpoint)
+	// Profiler — встроенный веб-профайлер на /debug/profiler
+	profilerStore := profiler.NewStore()
+	profilerExp := profiler.NewExporter(profilerStore)
+	profilerHandler := profiler.NewHandler(profilerStore)
+
+	logger.Info("profiler enabled", zap.String("url", "http://localhost:8087/debug/profiler"))
+
+	// OpenTelemetry tracer — всегда включён (профайлер работает даже без Jaeger)
+	shutdownTracer, err := telemetry.InitTracer(ctx, "notifier-api", cfg.Server.OtelEndpoint, profilerExp)
 	if err != nil {
 		logger.Warn("otel tracer init failed, tracing disabled", zap.Error(err))
 	} else {
@@ -135,6 +147,13 @@ func run() error {
 		)
 		registry.Register(sgProvider, 1)
 	}
+	if cfg.Providers.Telegram.BotToken != "" {
+		registry.Register(tgprovider.NewProvider(cfg.Providers.Telegram.BotToken), 1)
+	}
+
+	// Contact store + Telegram link store
+	contactStore := pgstore.NewContactStore(pool)
+	telegramLinkStore := redisstore.NewTelegramLinkStore(redisClient)
 
 	// Core services
 	deduplicator := dedup.New(idempotencyStore)
@@ -153,6 +172,7 @@ func run() error {
 	// Rate limiter: 60 уведомлений в час на пользователя
 	rateLimiter := ratelimit.New(redisstore.NewRateCounter(redisClient), 60, time.Hour)
 	notifService.WithRateLimiter(rateLimiter)
+	notifService.WithContactStore(contactStore)
 
 	// Outbox relay
 	outboxStore := outboxpkg.NewStore(pool)
@@ -192,6 +212,8 @@ func run() error {
 	}
 
 	attachmentHandler := handler.NewAttachmentHandler(attachmentS3Client, attachmentStore)
+	contactHandler := handler.NewContactHandler(contactStore, telegramLinkStore, cfg.Providers.Telegram.BotUsername, logger)
+	telegramWebhookHandler := handler.NewTelegramWebhookHandler(telegramLinkStore, contactStore, cfg.Providers.Telegram.WebhookSecret, logger)
 
 	// In-App WebSocket hub
 	inappHub := inappworker.NewHub(logger)
@@ -203,6 +225,10 @@ func run() error {
 	inappConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicInApp, cfg.Kafka.ConsumerGroup)
 	inappW := inappworker.New(inappConsumer, inappHub, logger)
 
+	// Telegram Kafka consumer + worker
+	tgConsumer := kafka.NewConsumer(cfg.Kafka.Brokers, kafka.TopicTelegram, cfg.Kafka.ConsumerGroup)
+	tgW := tgworker.New(tgConsumer, registry, store, kafkaProducer, logger)
+
 	// Auth
 	clientStore := pgstore.NewClientStore(pool)
 	authSvc := auth.NewService(clientStore, cfg.Server.JWTSecret, cfg.Server.JWTExpiry)
@@ -210,7 +236,7 @@ func run() error {
 	adminHandler := handler.NewAdminHandler(clientStore)
 
 	// Router
-	router := api.NewRouter(authSvc, cfg.Server.AdminKey, logger, metrics, authHandler, adminHandler, notifHandler, healthHandler, wsHandler, prefsHandler, templateHandler, attachmentHandler, bulkHandler)
+	router := api.NewRouter(authSvc, cfg.Server.AdminKey, logger, metrics, profilerHandler, authHandler, adminHandler, notifHandler, healthHandler, wsHandler, prefsHandler, templateHandler, attachmentHandler, bulkHandler, contactHandler, telegramWebhookHandler)
 
 	// HTTP server
 	srv := &http.Server{
@@ -221,7 +247,9 @@ func run() error {
 	}
 
 	// gRPC server
-	grpcSrv := grpc.NewServer()
+	grpcSrv := grpc.NewServer(
+		grpc.StatsHandler(otelgrpc.NewServerHandler()),
+	)
 	notifGRPCServer := grpcserver.NewNotificationServer(notifService, store, bulkStore)
 	pb.RegisterNotificationServiceServer(grpcSrv, notifGRPCServer)
 
@@ -248,6 +276,13 @@ func run() error {
 	go func() {
 		if err := inappW.Run(ctx); err != nil {
 			errCh <- fmt.Errorf("in-app worker: %w", err)
+		}
+	}()
+
+	// Запустить telegram worker в горутине
+	go func() {
+		if err := tgW.Run(ctx); err != nil {
+			errCh <- fmt.Errorf("telegram worker: %w", err)
 		}
 	}()
 

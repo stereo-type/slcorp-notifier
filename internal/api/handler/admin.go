@@ -5,9 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/go-chi/chi/v5"
 	"notifier/internal/core/auth"
 	"notifier/internal/domain"
+
+	"github.com/go-chi/chi/v5"
 )
 
 type clientStore interface {
@@ -33,6 +34,8 @@ var validScopes = map[string]struct{}{
 	"preferences:write":   {},
 	"preferences:read":    {},
 	"attachments:write":   {},
+	"contacts:read":       {},
+	"contacts:write":      {},
 }
 
 // createClientRequest godoc
