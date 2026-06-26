@@ -55,9 +55,10 @@ func run() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
+	var profilerStore *profiler.Store
 	var profilerHandler *profiler.Handler
 	if cfg.Profiler.Enabled {
-		profilerStore := profiler.NewStore()
+		profilerStore = profiler.NewStore()
 		profilerHandler = profiler.NewHandler(profilerStore)
 		shutdownTracer, err := telemetry.InitTracer(ctx, cfg.App.Name+"-api", cfg.Observability.OTelEndpoint, profiler.NewExporter(profilerStore))
 		if err != nil {
@@ -114,6 +115,7 @@ func run() error {
 		Metrics:         telemetry.NewMetrics(),
 		Health:          healthHandler,
 		Users:           userRepo,
+		ProfilerStore:   profilerStore,
 		ProfilerHandler: profilerHandler,
 		ProfilerEnabled: cfg.Profiler.Enabled,
 	})

@@ -3,6 +3,7 @@ package kafka
 import (
 	"context"
 	"fmt"
+	"time"
 
 	kafkago "github.com/segmentio/kafka-go"
 	"go.opentelemetry.io/otel"
@@ -10,6 +11,8 @@ import (
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
+
+	"remarka/internal/infra/profiler"
 )
 
 const producerTracerName = "remarka/kafka/producer"
@@ -34,6 +37,7 @@ func NewProducer(brokers []string) *Producer {
 // Publish отправляет сообщение в указанный топик.
 // key используется для партиционирования.
 func (p *Producer) Publish(ctx context.Context, topic string, key, value []byte) error {
+	started := time.Now()
 	ctx, span := otel.Tracer(producerTracerName).Start(ctx, "kafka.Publish",
 		trace.WithSpanKind(trace.SpanKindProducer),
 		trace.WithAttributes(
@@ -54,11 +58,30 @@ func (p *Producer) Publish(ctx context.Context, topic string, key, value []byte)
 		Headers: headers,
 	}
 
+	valuePreview := profiler.NewBodyPreview("application/json", value, 2048)
 	if err := p.writer.WriteMessages(ctx, msg); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "kafka publish failed")
-		return fmt.Errorf("kafka publish to %s: %w", topic, err)
+		wrapped := fmt.Errorf("kafka publish to %s: %w", topic, err)
+		profiler.RecordKafka(ctx, profiler.KafkaEvent{
+			Topic:      topic,
+			Key:        string(key),
+			Value:      valuePreview,
+			Size:       len(value),
+			DurationMs: float64(time.Since(started).Microseconds()) / 1000,
+			StartedAt:  started.Format(time.RFC3339Nano),
+			Error:      wrapped.Error(),
+		})
+		return wrapped
 	}
+	profiler.RecordKafka(ctx, profiler.KafkaEvent{
+		Topic:      topic,
+		Key:        string(key),
+		Value:      valuePreview,
+		Size:       len(value),
+		DurationMs: float64(time.Since(started).Microseconds()) / 1000,
+		StartedAt:  started.Format(time.RFC3339Nano),
+	})
 	return nil
 }
 

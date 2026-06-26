@@ -29,6 +29,7 @@ func TestProfilerRecordsHTTPRequest(t *testing.T) {
 		Logger:          zap.NewNop(),
 		Metrics:         testMetrics,
 		Health:          handler.NewHealthHandler(nil),
+		ProfilerStore:   store,
 		ProfilerHandler: profiler.NewHandler(store),
 		ProfilerEnabled: true,
 	})
@@ -91,5 +92,54 @@ func TestGeneratedOpenAPIAndScalarDocs(t *testing.T) {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("generated spec does not contain %q:\n%s", expected, body)
 		}
+	}
+}
+
+func TestProfilerCapturesRequestBodyHeadersAndCurl(t *testing.T) {
+	store := profiler.NewStore()
+	shutdown, err := telemetry.InitTracer(context.Background(), "test-api", "", profiler.NewExporter(store))
+	if err != nil {
+		t.Fatalf("init tracer: %v", err)
+	}
+	defer func() { _ = shutdown(context.Background()) }()
+
+	router := NewRouter(RouterDeps{
+		Logger:          zap.NewNop(),
+		Metrics:         testMetrics,
+		Health:          handler.NewHealthHandler(nil),
+		ProfilerStore:   store,
+		ProfilerHandler: profiler.NewHandler(store),
+		ProfilerEnabled: true,
+	})
+
+	body := strings.NewReader(`{"email":"owner@example.com","full_name":"Owner","password":"secret"}`)
+	req := httptest.NewRequest(http.MethodPost, "/v1/users", body)
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer secret-token")
+	res := httptest.NewRecorder()
+	router.ServeHTTP(res, req)
+	if res.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("users validation status = %d, body = %s", res.Code, res.Body.String())
+	}
+
+	rows := store.RecentRows()
+	if len(rows) == 0 {
+		t.Fatal("expected profiler rows")
+	}
+	detail := store.Get(rows[0].ID).Detail()
+	if detail.Request.Method != http.MethodPost || detail.Request.Path != "/v1/users" {
+		t.Fatalf("unexpected request: %+v", detail.Request)
+	}
+	if got := detail.Request.Headers["Authorization"]; len(got) != 1 || got[0] != "[redacted]" {
+		t.Fatalf("authorization header not redacted: %+v", got)
+	}
+	if !strings.Contains(detail.Request.Body.Text, "owner@example.com") {
+		t.Fatalf("request body not captured: %+v", detail.Request.Body)
+	}
+	if strings.Contains(detail.Request.Body.Text, "secret") {
+		t.Fatalf("sensitive body value was not redacted: %s", detail.Request.Body.Text)
+	}
+	if !strings.Contains(detail.Curl, "curl -X 'POST'") || !strings.Contains(detail.Curl, "--data-raw") {
+		t.Fatalf("curl command was not generated: %s", detail.Curl)
 	}
 }

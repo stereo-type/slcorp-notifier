@@ -26,6 +26,7 @@ type RouterDeps struct {
 	Metrics         *telemetry.Metrics
 	Health          *handler.HealthHandler
 	Users           users.Repository
+	ProfilerStore   *profiler.Store
 	ProfilerHandler *profiler.Handler
 	ProfilerEnabled bool
 }
@@ -51,6 +52,9 @@ func NewRouter(deps RouterDeps) http.Handler {
 	r.Use(chimiddleware.Recoverer)
 	r.Use(middleware.RequestID)
 	r.Use(middleware.Tracing)
+	if deps.ProfilerStore != nil {
+		r.Use(profiler.Middleware(deps.ProfilerStore))
+	}
 	r.Use(middleware.Logger(deps.Logger))
 	r.Use(middleware.Metrics(deps.Metrics))
 

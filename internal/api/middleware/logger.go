@@ -1,11 +1,14 @@
 package middleware
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 	"time"
 
 	"go.uber.org/zap"
+
+	"remarka/internal/infra/profiler"
 )
 
 // Logger логирует каждый HTTP-запрос: метод, путь, статус, латентность.
@@ -22,12 +25,26 @@ func Logger(logger *zap.Logger) func(http.Handler) http.Handler {
 
 			next.ServeHTTP(rw, r)
 
+			latency := time.Since(start)
+			requestID := GetRequestID(r.Context())
+			profiler.RecordLog(r.Context(), profiler.LogEvent{
+				Level:   "info",
+				Message: "http request",
+				Fields: map[string]string{
+					"method":     r.Method,
+					"path":       r.URL.Path,
+					"status":     fmt.Sprintf("%d", rw.status),
+					"latency":    latency.String(),
+					"request_id": requestID,
+				},
+				StartedAt: time.Now().Format(time.RFC3339Nano),
+			})
 			logger.Info("http request",
 				zap.String("method", r.Method),
 				zap.String("path", r.URL.Path),
 				zap.Int("status", rw.status),
-				zap.Duration("latency", time.Since(start)),
-				zap.String("request_id", GetRequestID(r.Context())),
+				zap.Duration("latency", latency),
+				zap.String("request_id", requestID),
 			)
 		})
 	}

@@ -7,12 +7,14 @@ import (
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
+
+	"remarka/internal/infra/profiler"
 )
 
 // NewGORM opens the primary PostgreSQL connection used by domain repositories.
 func NewGORM(dsn string) (*gorm.DB, error) {
 	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
-		Logger:         logger.Default.LogMode(logger.Warn),
+		Logger:         profiler.NewGORMLogger(logger.Default.LogMode(logger.Warn)),
 		TranslateError: true,
 		NowFunc: func() time.Time {
 			return time.Now().UTC()
