@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	redisstore "notifier/internal/storage/redis"
+	redisstore "remarka/internal/storage/redis"
 )
 
 func TestCache_SetAndGetJSON(t *testing.T) {

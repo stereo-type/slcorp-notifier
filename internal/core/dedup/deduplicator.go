@@ -42,12 +42,12 @@ func (d *Deduplicator) Check(ctx context.Context, key string) (existingID string
 	return "", false, nil
 }
 
-// Register сохраняет пару ключ→notificationID.
+// Register сохраняет пару ключ→resourceID.
 // Если ключ уже существует — не перезаписывает.
-func (d *Deduplicator) Register(ctx context.Context, key, notificationID string) error {
+func (d *Deduplicator) Register(ctx context.Context, key, resourceID string) error {
 	if key == "" {
 		return nil
 	}
-	_, err := d.store.SetIfNotExists(ctx, key, notificationID, d.ttl)
+	_, err := d.store.SetIfNotExists(ctx, key, resourceID, d.ttl)
 	return err
 }

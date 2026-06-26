@@ -3,30 +3,30 @@ package config
 import "time"
 
 type Config struct {
-	Server     ServerConfig
-	Postgres   PostgresConfig
-	Redis      RedisConfig
-	Kafka      KafkaConfig
-	S3         S3Config
-	ClickHouse ClickHouseConfig
-	Providers  ProvidersConfig
-	Defaults   DefaultsConfig
+	App           AppConfig
+	Server        ServerConfig
+	Postgres      PostgresConfig
+	Redis         RedisConfig
+	Kafka         KafkaConfig
+	S3            S3Config
+	Docs          DocsConfig
+	Observability ObservabilityConfig
+}
+
+type AppConfig struct {
+	Name string `mapstructure:"name"`
+	Env  string `mapstructure:"env"`
 }
 
 type ServerConfig struct {
 	Port         int           `mapstructure:"port"`
-	GRPCPort     int           `mapstructure:"grpc_port"`
 	ReadTimeout  time.Duration `mapstructure:"read_timeout"`
 	WriteTimeout time.Duration `mapstructure:"write_timeout"`
-	APIKey       string        `mapstructure:"api_key"`
-	OtelEndpoint string        `mapstructure:"otel_endpoint"` // OTLP gRPC endpoint (e.g. localhost:4317), пустой = трейсинг отключён
+	IdleTimeout  time.Duration `mapstructure:"idle_timeout"`
 }
 
 type PostgresConfig struct {
-	DSN             string        `mapstructure:"dsn"`
-	MaxOpenConns    int           `mapstructure:"max_open_conns"`
-	MaxIdleConns    int           `mapstructure:"max_idle_conns"`
-	ConnMaxLifetime time.Duration `mapstructure:"conn_max_lifetime"`
+	DSN string `mapstructure:"dsn"`
 }
 
 type RedisConfig struct {
@@ -48,59 +48,10 @@ type S3Config struct {
 	SecretAccessKey string `mapstructure:"secret_access_key"`
 }
 
-type ProvidersConfig struct {
-	Email EmailProvidersConfig `mapstructure:"email"`
-	SMS   SMSProvidersConfig   `mapstructure:"sms"`
-	Push  PushProvidersConfig  `mapstructure:"push"`
+type DocsConfig struct {
+	OpenAPIPath string `mapstructure:"openapi_path"`
 }
 
-type EmailProvidersConfig struct {
-	Primary  string         `mapstructure:"primary"`
-	SendGrid SendGridConfig `mapstructure:"sendgrid"`
-	SES      SESConfig      `mapstructure:"ses"`
-}
-
-type SendGridConfig struct {
-	APIKey string `mapstructure:"api_key"`
-}
-
-type SESConfig struct {
-	Region string `mapstructure:"region"`
-}
-
-type SMSProvidersConfig struct {
-	Primary string       `mapstructure:"primary"`
-	Twilio  TwilioConfig `mapstructure:"twilio"`
-	Vonage  VonageConfig `mapstructure:"vonage"`
-}
-
-type TwilioConfig struct {
-	AccountSID string `mapstructure:"account_sid"`
-	AuthToken  string `mapstructure:"auth_token"`
-	FromNumber string `mapstructure:"from_number"`
-}
-
-type VonageConfig struct {
-	APIKey     string `mapstructure:"api_key"`
-	APISecret  string `mapstructure:"api_secret"`
-	FromNumber string `mapstructure:"from_number"`
-}
-
-type PushProvidersConfig struct {
-	FCM FCMConfig `mapstructure:"fcm"`
-}
-
-type FCMConfig struct {
-	CredentialsFile string `mapstructure:"credentials_file"`
-}
-
-type ClickHouseConfig struct {
-	Addr     string `mapstructure:"addr"`     // host:port (native, default 9000)
-	Database string `mapstructure:"database"`
-	Username string `mapstructure:"username"`
-	Password string `mapstructure:"password"`
-}
-
-type DefaultsConfig struct {
-	Channels []string `mapstructure:"channels"`
+type ObservabilityConfig struct {
+	OTelEndpoint string `mapstructure:"otel_endpoint"`
 }

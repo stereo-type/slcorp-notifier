@@ -8,8 +8,8 @@ import (
 	"github.com/alicebob/miniredis/v2"
 	goredis "github.com/redis/go-redis/v9"
 
-	"notifier/internal/core/dedup"
-	redisstore "notifier/internal/storage/redis"
+	"remarka/internal/core/dedup"
+	redisstore "remarka/internal/storage/redis"
 )
 
 func newDeduplicator(t *testing.T) *dedup.Deduplicator {

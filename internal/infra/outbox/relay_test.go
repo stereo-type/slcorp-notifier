@@ -8,16 +8,16 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 
-	"notifier/internal/infra/outbox"
+	"remarka/internal/infra/outbox"
 )
 
 // --- mocks ---
 
 type mockStore struct {
-	events    []*outbox.Event
-	marked    []uuid.UUID
-	listErr   error
-	markErr   error
+	events  []*outbox.Event
+	marked  []uuid.UUID
+	listErr error
+	markErr error
 }
 
 func (m *mockStore) CreateEvent(_ context.Context, e *outbox.Event) error {
@@ -61,8 +61,8 @@ func (m *mockPublisher) Publish(_ context.Context, topic string, _, _ []byte) er
 func TestRelay_Flush_PublishesAndMarks(t *testing.T) {
 	store := &mockStore{
 		events: []*outbox.Event{
-			{ID: uuid.New(), Topic: "notifications.email", Key: "usr-1", Payload: []byte(`{}`)},
-			{ID: uuid.New(), Topic: "notifications.sms", Key: "usr-2", Payload: []byte(`{}`)},
+			{ID: uuid.New(), Topic: "remarka.events", Key: "usr-1", Payload: []byte(`{}`)},
+			{ID: uuid.New(), Topic: "remarka.events", Key: "usr-2", Payload: []byte(`{}`)},
 		},
 	}
 	pub := &mockPublisher{}
@@ -86,8 +86,8 @@ func TestRelay_Flush_SkipsOnPublishError(t *testing.T) {
 	id2 := uuid.New()
 	store := &mockStore{
 		events: []*outbox.Event{
-			{ID: id1, Topic: "notifications.email", Key: "usr-1", Payload: []byte(`{}`)},
-			{ID: id2, Topic: "notifications.sms", Key: "usr-2", Payload: []byte(`{}`)},
+			{ID: id1, Topic: "remarka.events", Key: "usr-1", Payload: []byte(`{}`)},
+			{ID: id2, Topic: "remarka.events", Key: "usr-2", Payload: []byte(`{}`)},
 		},
 	}
 	// Первый вызов упадёт, второй нет

@@ -1,16 +1,25 @@
 package dto
 
-// ErrorResponse — общая структура для ошибок API.
 type ErrorResponse struct {
-	Error string `json:"error"`
+	Error APIError `json:"error"`
 }
 
-// HealthResponse — ответ GET /healthz.
+type APIError struct {
+	Code    string            `json:"code"`
+	Message string            `json:"message"`
+	Fields  map[string]string `json:"fields,omitempty"`
+}
+
 type HealthResponse struct {
 	Status string `json:"status"`
 }
 
-// ReadyResponse — ответ GET /readyz.
 type ReadyResponse struct {
 	Status map[string]string `json:"status"`
+}
+
+type AppInfoResponse struct {
+	Name    string `json:"name"`
+	Version string `json:"version"`
+	Status  string `json:"status"`
 }

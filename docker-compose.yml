@@ -1,20 +1,20 @@
-name: notifier
+name: remarka
 
 services:
   postgres:
     image: postgres:15-alpine
-    container_name: notifier_postgres
+    container_name: ${DOCKER_PROJECT_NAME:-remarka}_postgres
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-notifier}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-notifier}
-      POSTGRES_DB: ${POSTGRES_DB:-notifications}
+      POSTGRES_USER: ${POSTGRES_USER:-remarka}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change_me_postgres_password}
+      POSTGRES_DB: ${POSTGRES_DB:-remarka}
       POSTGRES_HOST_AUTH_METHOD: md5
     ports:
       - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-notifier} -d ${POSTGRES_DB:-notifications}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-remarka} -d ${POSTGRES_DB:-remarka}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -22,7 +22,7 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: notifier_redis
+    container_name: ${DOCKER_PROJECT_NAME:-remarka}_redis
     ports:
       - "${REDIS_PORT:-6379}:6379"
     volumes:
@@ -34,107 +34,72 @@ services:
       retries: 5
     restart: unless-stopped
 
-  zookeeper:
-    image: confluentinc/cp-zookeeper:7.6.0
-    container_name: notifier_zookeeper
-    environment:
-      ZOOKEEPER_CLIENT_PORT: 2181
-      ZOOKEEPER_TICK_TIME: 2000
-    healthcheck:
-      test: ["CMD-SHELL", "echo srvr | nc localhost 2181 | grep -q 'Mode: standalone'"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    restart: unless-stopped
-
-  kafka:
-    image: confluentinc/cp-kafka:7.6.0
-    container_name: notifier_kafka
-    depends_on:
-      zookeeper:
-        condition: service_healthy
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:latest
+    container_name: ${DOCKER_PROJECT_NAME:-remarka}_redpanda
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp=1
+      - --memory=1G
+      - --reserve-memory=0M
+      - --node-id=0
+      - --check=false
+      - --kafka-addr=PLAINTEXT://0.0.0.0:9092,OUTSIDE://0.0.0.0:19092
+      - --advertise-kafka-addr=PLAINTEXT://redpanda:9092,OUTSIDE://localhost:${KAFKA_PORT:-9092}
     ports:
-      - "${KAFKA_PORT:-9092}:9092"
-    environment:
-      KAFKA_BROKER_ID: 1
-      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:${KAFKA_PORT:-9092},PLAINTEXT_INTERNAL://kafka:29092
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_INTERNAL:PLAINTEXT
-      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT_INTERNAL
-      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
-      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
-    healthcheck:
-      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:${KAFKA_PORT:-9092}"]
-      interval: 15s
-      timeout: 10s
-      retries: 5
+      - "${KAFKA_PORT:-9092}:19092"
+    volumes:
+      - redpanda_data:/var/lib/redpanda/data
     restart: unless-stopped
 
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
-    container_name: notifier_kafka_ui
+    container_name: ${DOCKER_PROJECT_NAME:-remarka}_kafka_ui
     depends_on:
-      kafka:
-        condition: service_healthy
+      - redpanda
     ports:
       - "${KAFKA_UI_PORT:-8090}:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: local
-      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
-      KAFKA_CLUSTERS_0_ZOOKEEPER: zookeeper:2181
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: redpanda:9092
     restart: unless-stopped
 
   minio:
     image: minio/minio:latest
-    container_name: notifier_minio
+    container_name: ${DOCKER_PROJECT_NAME:-remarka}_minio
     ports:
-      - "9000:9000"
-      - "9001:9001"
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-remarka_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change_me_minio_password}
     command: server /data --console-address ":9001"
     volumes:
       - minio_data:/data
-    healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: ${DOCKER_PROJECT_NAME:-remarka}_mailpit
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
     restart: unless-stopped
 
   jaeger:
     image: jaegertracing/all-in-one:latest
-    container_name: notifier_jaeger
+    container_name: ${DOCKER_PROJECT_NAME:-remarka}_jaeger
     ports:
-      - "16686:16686"   # Jaeger UI
-      - "4317:4317"     # OTLP gRPC
+      - "${JAEGER_UI_PORT:-16686}:16686"
+      - "${JAEGER_OTLP_GRPC_PORT:-4317}:4317"
     environment:
       COLLECTOR_OTLP_ENABLED: "true"
-    restart: unless-stopped
-
-  clickhouse:
-    image: clickhouse/clickhouse-server:24-alpine
-    container_name: notifier_clickhouse
-    ports:
-      - "9009:9000"   # ClickHouse native port
-      - "8123:8123"   # HTTP interface
-    environment:
-      CLICKHOUSE_DB: analytics
-      CLICKHOUSE_USER: notifier
-      CLICKHOUSE_PASSWORD: notifier
-      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
-    volumes:
-      - clickhouse_data:/var/lib/clickhouse
-    healthcheck:
-      test: ["CMD-SHELL", "clickhouse-client --query 'SELECT 1'"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
     restart: unless-stopped
 
 volumes:
   postgres_data:
   redis_data:
+  redpanda_data:
   minio_data:
-  clickhouse_data:

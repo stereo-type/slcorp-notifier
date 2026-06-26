@@ -12,26 +12,27 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-const producerTracerName = "notifier/kafka/producer"
+const producerTracerName = "remarka/kafka/producer"
 
 // Producer публикует сообщения в Kafka.
 type Producer struct {
-	writer *kafkago.Writer
+	brokers []string
+	writer  *kafkago.Writer
 }
 
 // NewProducer создаёт Producer. brokers — список адресов брокеров.
 func NewProducer(brokers []string) *Producer {
+	brokerList := append([]string(nil), brokers...)
 	writer := &kafkago.Writer{
-		Addr:                   kafkago.TCP(brokers...),
-		Balancer:               &kafkago.Hash{}, // партиционирование по ключу
+		Addr:                   kafkago.TCP(brokerList...),
+		Balancer:               &kafkago.Hash{},
 		AllowAutoTopicCreation: true,
 	}
-	return &Producer{writer: writer}
+	return &Producer{brokers: brokerList, writer: writer}
 }
 
 // Publish отправляет сообщение в указанный топик.
-// key используется для партиционирования (обычно user_id).
-// Инжектирует trace context в заголовки Kafka-сообщения.
+// key используется для партиционирования.
 func (p *Producer) Publish(ctx context.Context, topic string, key, value []byte) error {
 	ctx, span := otel.Tracer(producerTracerName).Start(ctx, "kafka.Publish",
 		trace.WithSpanKind(trace.SpanKindProducer),
@@ -42,7 +43,6 @@ func (p *Producer) Publish(ctx context.Context, topic string, key, value []byte)
 	)
 	defer span.End()
 
-	// Инжектировать trace context в заголовки Kafka-сообщения
 	headers := make([]kafkago.Header, 0)
 	carrier := kafkaHeaderCarrier{headers: &headers}
 	otel.GetTextMapPropagator().Inject(ctx, carrier)
@@ -54,13 +54,30 @@ func (p *Producer) Publish(ctx context.Context, topic string, key, value []byte)
 		Headers: headers,
 	}
 
-	err := p.writer.WriteMessages(ctx, msg)
-	if err != nil {
+	if err := p.writer.WriteMessages(ctx, msg); err != nil {
 		span.RecordError(err)
 		span.SetStatus(codes.Error, "kafka publish failed")
 		return fmt.Errorf("kafka publish to %s: %w", topic, err)
 	}
 	return nil
+}
+
+// Ping проверяет TCP-доступность хотя бы одного Kafka broker.
+func (p *Producer) Ping(ctx context.Context) error {
+	if len(p.brokers) == 0 {
+		return fmt.Errorf("kafka brokers are not configured")
+	}
+
+	var lastErr error
+	for _, broker := range p.brokers {
+		conn, err := kafkago.DialContext(ctx, "tcp", broker)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		return conn.Close()
+	}
+	return fmt.Errorf("kafka brokers unavailable: %w", lastErr)
 }
 
 // kafkaHeaderCarrier реализует propagation.TextMapCarrier для Kafka-заголовков.

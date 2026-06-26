@@ -1,86 +1,101 @@
 package api
 
 import (
+	"encoding/json"
+	"html/template"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 	chimiddleware "github.com/go-chi/chi/v5/middleware"
 	"github.com/prometheus/client_golang/prometheus/promhttp"
+	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"go.uber.org/zap"
 
-	httpSwagger "github.com/swaggo/http-swagger"
-
-	"notifier/internal/api/handler"
-	"notifier/internal/api/middleware"
-	"notifier/internal/infra/telemetry"
+	"remarka/internal/api/dto"
+	"remarka/internal/api/handler"
+	"remarka/internal/api/middleware"
+	"remarka/internal/infra/profiler"
+	"remarka/internal/infra/telemetry"
 )
 
-// NewRouter собирает chi router со всеми маршрутами и middleware.
-func NewRouter(
-	apiKey string,
-	logger *zap.Logger,
-	metrics *telemetry.Metrics,
-	notifHandler *handler.NotificationHandler,
-	healthHandler *handler.HealthHandler,
-	wsHandler *handler.WebSocketHandler,
-	prefsHandler *handler.PreferencesHandler,
-	templateHandler *handler.TemplateHandler,
-	attachmentHandler *handler.AttachmentHandler,
-	bulkHandler *handler.BulkHandler,
-) http.Handler {
+type RouterDeps struct {
+	Logger          *zap.Logger
+	Metrics         *telemetry.Metrics
+	Health          *handler.HealthHandler
+	ProfilerHandler *profiler.Handler
+	DocsPath        string
+}
+
+func NewRouter(deps RouterDeps) http.Handler {
 	r := chi.NewRouter()
 
-	// Глобальные middleware
 	r.Use(chimiddleware.Recoverer)
-	r.Use(middleware.Tracing)
 	r.Use(middleware.RequestID)
-	r.Use(middleware.Logger(logger))
-	r.Use(middleware.Metrics(metrics))
+	r.Use(middleware.Tracing)
+	r.Use(middleware.Logger(deps.Logger))
+	r.Use(middleware.Metrics(deps.Metrics))
 
-	// Health endpoints — без авторизации
-	r.Get("/healthz", healthHandler.Healthz)
-	r.Get("/readyz", healthHandler.Readyz)
-
-	// Metrics endpoint — без авторизации
+	r.Get("/health/live", deps.Health.Live)
+	r.Get("/health/ready", deps.Health.Ready)
+	r.Get("/healthz", deps.Health.Live)
+	r.Get("/readyz", deps.Health.Ready)
 	r.Handle("/metrics", promhttp.Handler())
 
-	// Swagger UI — без авторизации
-	r.Get("/api/doc/*", httpSwagger.Handler(
-		httpSwagger.URL("http://localhost:8087/docs/swagger.json"), // путь к spec
-		httpSwagger.DeepLinking(true),
-		httpSwagger.DocExpansion("none"),
-		httpSwagger.DomID("swagger-ui"),
-	))
+	if deps.ProfilerHandler != nil {
+		r.Handle("/debug/profiler", deps.ProfilerHandler)
+		r.Handle("/debug/profiler/*", deps.ProfilerHandler)
+	}
 
-	// Docs spec — без авторизации
-	r.Get("/docs/*", func(w http.ResponseWriter, r *http.Request) {
-		http.StripPrefix("/docs/", http.FileServer(http.Dir("./docs"))).ServeHTTP(w, r)
+	r.Get("/api/openapi.yaml", serveOpenAPI(deps.DocsPath))
+	r.Get("/api/docs", serveDocs)
+	r.Get("/v1", func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, http.StatusOK, dto.AppInfoResponse{Name: "remarka", Version: "0.1.0", Status: "skeleton"})
 	})
 
-	// API v1 — с авторизацией
-	r.Group(func(r chi.Router) {
-		r.Use(middleware.APIKeyAuth(apiKey))
-
-		r.Post("/v1/notifications", notifHandler.Send)
-		r.Get("/v1/notifications", notifHandler.List)
-		r.Get("/v1/notifications/{id}", notifHandler.Get)
-		r.Get("/v1/ws", wsHandler.Connect)
-
-		r.Get("/v1/preferences/{user_id}", prefsHandler.Get)
-		r.Put("/v1/preferences/{user_id}", prefsHandler.Upsert)
-
-		r.Get("/v1/templates", templateHandler.List)
-		r.Post("/v1/templates", templateHandler.Create)
-		r.Get("/v1/templates/{id}", templateHandler.GetByID)
-		r.Put("/v1/templates/{id}", templateHandler.Update)
-		r.Delete("/v1/templates/{id}", templateHandler.Delete)
-		r.Post("/v1/templates/{id}/preview", templateHandler.Preview)
-
-		r.Post("/v1/attachments/presign", attachmentHandler.Presign)
-
-		r.Post("/v1/notifications/bulk", bulkHandler.SendBulk)
-		r.Get("/v1/notifications/bulk/{bulk_id}", bulkHandler.GetBulkStatus)
-	})
-
-	return r
+	return otelhttp.NewHandler(r, "remarka-http")
 }
+
+func serveOpenAPI(path string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
+		http.ServeFile(w, r, path)
+	}
+}
+
+func serveDocs(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	_ = docsPage.Execute(w, nil)
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v)
+}
+
+var docsPage = template.Must(template.New("docs").Parse(`<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Remarka API Docs</title>
+  <style>
+    body { margin: 0; font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #111827; background: #f8fafc; }
+    main { max-width: 920px; margin: 48px auto; padding: 0 24px; }
+    h1 { font-size: 28px; margin: 0 0 12px; }
+    p { line-height: 1.6; color: #4b5563; }
+    a { color: #2563eb; }
+    .panel { background: white; border: 1px solid #e5e7eb; border-radius: 8px; padding: 20px; }
+    code { background: #eef2ff; padding: 2px 6px; border-radius: 4px; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Remarka API</h1>
+    <div class="panel">
+      <p>OpenAPI specification is available at <a href="/api/openapi.yaml"><code>/api/openapi.yaml</code></a>.</p>
+      <p>This skeleton intentionally keeps API docs static for now. After domain routes appear, wire Swagger UI, Scalar, or generated OpenAPI from handlers.</p>
+    </div>
+  </main>
+</body>
+</html>`))

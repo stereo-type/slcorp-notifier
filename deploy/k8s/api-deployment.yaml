@@ -1,88 +1,59 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: notifier-api
-  namespace: notifier
+  name: remarka-api
+  namespace: remarka
   labels:
-    app: notifier-api
+    app: remarka-api
 spec:
   replicas: 2
   selector:
     matchLabels:
-      app: notifier-api
+      app: remarka-api
   template:
     metadata:
       labels:
-        app: notifier-api
+        app: remarka-api
       annotations:
         prometheus.io/scrape: "true"
-        prometheus.io/port: "8087"
+        prometheus.io/port: "8080"
         prometheus.io/path: "/metrics"
     spec:
       containers:
         - name: api
-          image: notifier-api:latest
+          image: remarka-api:latest
           imagePullPolicy: IfNotPresent
           ports:
-            - containerPort: 8087
+            - containerPort: 8080
               name: http
           envFrom:
             - configMapRef:
-                name: notifier-config
+                name: remarka-config
             - secretRef:
-                name: notifier-secrets
+                name: remarka-secrets
           readinessProbe:
             httpGet:
-              path: /readyz
-              port: 8087
+              path: /health/ready
+              port: 8080
             initialDelaySeconds: 5
             periodSeconds: 10
           livenessProbe:
             httpGet:
-              path: /healthz
-              port: 8087
+              path: /health/live
+              port: 8080
             initialDelaySeconds: 10
             periodSeconds: 20
-          resources:
-            requests:
-              cpu: "100m"
-              memory: "128Mi"
-            limits:
-              cpu: "500m"
-              memory: "256Mi"
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: notifier-api
-  namespace: notifier
-  labels:
-    app: notifier-api
+  name: remarka-api
+  namespace: remarka
 spec:
   selector:
-    app: notifier-api
+    app: remarka-api
   ports:
     - name: http
       port: 80
-      targetPort: 8087
+      targetPort: 8080
   type: ClusterIP
----
-apiVersion: autoscaling/v2
-kind: HorizontalPodAutoscaler
-metadata:
-  name: notifier-api-hpa
-  namespace: notifier
-spec:
-  scaleTargetRef:
-    apiVersion: apps/v1
-    kind: Deployment
-    name: notifier-api
-  minReplicas: 2
-  maxReplicas: 10
-  metrics:
-    - type: Resource
-      resource:
-        name: cpu
-        target:
-          type: Utilization
-          averageUtilization: 70

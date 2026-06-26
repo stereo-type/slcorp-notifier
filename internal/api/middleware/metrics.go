@@ -5,10 +5,11 @@ import (
 	"net/http"
 	"time"
 
-	"notifier/internal/infra/telemetry"
+	"github.com/go-chi/chi/v5"
+
+	"remarka/internal/infra/telemetry"
 )
 
-// Metrics возвращает middleware, который инкрементирует Prometheus-счётчики HTTP.
 func Metrics(m *telemetry.Metrics) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -17,11 +18,14 @@ func Metrics(m *telemetry.Metrics) func(http.Handler) http.Handler {
 
 			next.ServeHTTP(rw, r)
 
-			status := fmt.Sprintf("%d", rw.status)
-			elapsed := time.Since(start).Seconds()
+			pattern := r.URL.Path
+			if routePattern := chi.RouteContext(r.Context()).RoutePattern(); routePattern != "" {
+				pattern = routePattern
+			}
 
-			m.HTTPRequestsTotal.WithLabelValues(r.Method, r.URL.Path, status).Inc()
-			m.HTTPRequestDuration.WithLabelValues(r.Method, r.URL.Path).Observe(elapsed)
+			status := fmt.Sprintf("%d", rw.status)
+			m.HTTPRequestsTotal.WithLabelValues(r.Method, pattern, status).Inc()
+			m.HTTPRequestDuration.WithLabelValues(r.Method, pattern).Observe(time.Since(start).Seconds())
 		})
 	}
 }

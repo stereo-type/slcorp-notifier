@@ -1,47 +1,59 @@
-.PHONY: build test lint fmt vet docker-up docker-down migrate-up migrate-down check dev-api dev-worker
-include .env
+.PHONY: dev dev-api dev-worker build build-api build-worker test test-short lint fmt vet check docker-up docker-down logs logs-% recreate migrate-diff migrate-up migrate-down migrate-status docs require-air require-atlas require-golangci-lint
+
+-include .env
 export
 
-MIGRATE=MSYS_NO_PATHCONV=1 docker run --rm --network notifier_default \
-	-v "$(CURDIR)/migrations:/migrations" \
-	migrate/migrate:v4.18.1 \
-	-path /migrations \
-	-database "pgx5://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)?sslmode=disable"
+APP_NAME ?= remarka
+DOCKER_PROJECT_NAME ?= remarka
+MIGRATIONS_DIR ?= file://migrations
 
-# Hot reload для разработки (требует: go install github.com/air-verse/air@latest)
-dev-api:
+require-air:
+	@command -v air >/dev/null || (echo "air is not installed. Run: go install github.com/air-verse/air@latest" && exit 1)
+
+require-atlas:
+	@command -v atlas >/dev/null || (echo "atlas is not installed. See: https://atlasgo.io/getting-started/" && exit 1)
+
+require-golangci-lint:
+	@command -v golangci-lint >/dev/null || (echo "golangci-lint is not installed. See: https://golangci-lint.run/welcome/install/" && exit 1)
+
+# Development
+dev: docker-up dev-api
+
+dev-api: require-air
 	air -c .air.api.toml
 
-dev-worker:
+dev-worker: require-air
 	air -c .air.worker.toml
 
-# Сборка
-build:
+# Build
+build: build-api build-worker
+
+build-api:
 	go build -o bin/api ./cmd/api
+
+build-worker:
 	go build -o bin/worker ./cmd/worker
 
-# Тесты
+# Quality
 test:
 	go test ./... -v -count=1
 
 test-short:
 	go test ./... -short -count=1
 
-# Качество кода
-lint:
+lint: require-golangci-lint
 	golangci-lint run ./...
 
 fmt:
 	gofmt -w .
-	goimports -w .
+	@if command -v goimports >/dev/null; then goimports -w .; else echo "goimports is not installed; skipped import formatting"; fi
 
 vet:
 	go vet ./...
 
-# Всё вместе перед коммитом
-check: fmt vet lint test-short
+check: fmt vet test-short
 
-# Docker
+# Docker infra
 docker-up:
 	docker compose up -d
 
@@ -57,9 +69,22 @@ logs-%:
 recreate:
 	docker compose up -d --build --force-recreate
 
-# Миграции
-migrate-up:
-	$(MIGRATE) up
+# Migrations through Atlas + GORM provider.
+# Usage: make migrate-diff name=create_tenants
+migrate-diff: require-atlas
+	@test -n "$(name)" || (echo "usage: make migrate-diff name=<migration_name>" && exit 1)
+	atlas migrate diff "$(name)" --env gorm
+
+migrate-up: require-atlas
+	atlas migrate apply --env local
 
 migrate-down:
-	$(MIGRATE) down
+	@echo "Atlas down migrations should be explicit. Create a corrective migration instead of blind rollback."
+
+migrate-status: require-atlas
+	atlas migrate status --env local
+
+# API docs
+docs:
+	@echo "OpenAPI spec: docs/openapi.yaml"
+	@echo "Runtime docs: http://localhost:$${APP_SERVER_PORT:-8080}/api/docs"
