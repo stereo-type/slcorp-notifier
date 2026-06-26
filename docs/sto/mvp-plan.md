@@ -73,7 +73,7 @@
   - [x] `make lint` - backend lint target с guard на `golangci-lint`.
   - [x] `make migrate-up` - применить Atlas migrations.
   - [x] `make migrate-status` - показать состояние Atlas migrations.
-  - [x] `make migrate-diff name=<name>` - сгенерировать migration по GORM schema diff.
+  - [x] `make migrate-diff` - сгенерировать migration по GORM schema diff, имя = timestamp.
   - [x] `make migrate-down` - intentionally non-destructive; предлагает corrective migration вместо blind rollback.
   - [ ] frontend lint/test commands.
   - [ ] `make seed` - демо-данные для onboarding и demo tenant.
@@ -307,7 +307,7 @@ backend/
 - [x] PostgreSQL driver: `gorm.io/driver/postgres`.
 - [x] Генерация миграций: Atlas GORM Provider.
 - [ ] SQL-файлы миграций остаются в репозитории, но пишутся не вручную, а генерируются из GORM-моделей. Каталог `migrations/` создан; первая доменная migration появится после добавления GORM-моделей.
-- [x] Команда `make migrate-diff name=<name>` генерирует новую migration по diff моделей.
+- [x] Команда `make migrate-diff` генерирует новую migration по diff моделей, имя = timestamp.
 - [x] Команда `make migrate-up` применяет versioned migrations.
 - [x] Команда `make migrate-status` показывает состояние миграций.
 - [x] `AutoMigrate` разрешен только для локальных spike/dev sandbox, но не для production-like окружений. В текущем каркасе `AutoMigrate` не используется.
@@ -320,7 +320,7 @@ backend/
 ```bash
 # 1. Изменить Go-модель GORM
 # 2. Сгенерировать SQL migration через Atlas
-make migrate-diff name=add_orders
+make migrate-diff
 
 # 3. Посмотреть сгенерированный SQL
 # 4. Применить миграцию локально

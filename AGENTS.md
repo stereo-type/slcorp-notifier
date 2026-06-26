@@ -68,6 +68,7 @@ make dev-api
 - `cmd/worker` - worker entrypoint skeleton.
 - `cmd/atlas-provider` - GORM schema provider для Atlas.
 - `internal/api` - router, DTO, handlers, middleware.
+- `internal/modules/users` - эталонный GORM/Huma module: entity, repository, API operations.
 - `internal/infra` - config, database, kafka, outbox, s3, telemetry, profiler.
 - `internal/storage` - низкоуровневые PostgreSQL/Redis adapters.
 - `internal/core` - domain-agnostic reusable services, например dedup/rate limit.
@@ -95,12 +96,12 @@ make dev-api
 
 - Делать изменения маленькими, по текущему MVP-плану, без большого переписывания каркаса.
 - Сначала API contract/OpenAPI, затем handlers/use cases/repositories, затем frontend client.
-- Для доменных CRUD использовать GORM repositories.
+- Для доменных CRUD использовать GORM repositories. Новые GORM-модели добавлять в `cmd/atlas-provider`, иначе Atlas не увидит schema diff.
 - Для outbox relay, advisory locks, health checks, batch/analytics queries допустим raw SQL/pgx.
 - Не использовать `AutoMigrate` для production-like flow. Миграции генерировать через Atlas:
 
 ```bash
-make migrate-diff name=<migration_name>
+make migrate-diff
 make migrate-up
 make migrate-status
 ```

@@ -70,12 +70,11 @@ recreate:
 	docker compose up -d --build --force-recreate
 
 # Migrations through Atlas + GORM provider.
-# Usage: make migrate-diff name=create_tenants
+# Usage: make migrate-diff
 migrate-diff: require-atlas
-	@test -n "$(name)" || (echo "usage: make migrate-diff name=<migration_name>" && exit 1)
-	atlas migrate diff "$(name)" --env gorm
+	atlas migrate diff --env gorm
 
-migrate-up: require-atlas
+migrate: require-atlas
 	atlas migrate apply --env local
 
 migrate-down:

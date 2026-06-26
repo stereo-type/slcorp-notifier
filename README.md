@@ -65,12 +65,12 @@ make build         # собрать api и worker
 
 ## Миграции
 
-Миграции генерируются через Atlas из GORM-моделей.
+Миграции генерируются через Atlas из GORM-моделей. Для текущей `users` entity:
 
 ```bash
-make migrate-diff name=create_tenants
-make migrate-up
-make migrate-status
+make migrate-diff    # сгенерировать SQL migration из GORM-моделей, имя = timestamp
+make migrate-up      # применить migration к DATABASE_URL
+make migrate-status  # посмотреть состояние migrations
 ```
 
 `AutoMigrate` в production-like окружениях не используется.

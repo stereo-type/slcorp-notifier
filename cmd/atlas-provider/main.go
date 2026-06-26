@@ -5,12 +5,12 @@ import (
 	"log"
 
 	"ariga.io/atlas-provider-gorm/gormschema"
+
+	"remarka/internal/modules/users"
 )
 
 func main() {
-	// Add GORM model pointers here when domain modules are introduced.
-	// Example: gormschema.New("postgres").Load(&models.Tenant{}, &models.User{})
-	stmts, err := gormschema.New("postgres").Load()
+	stmts, err := gormschema.New("postgres").Load(&users.User{})
 	if err != nil {
 		log.Fatalf("load gorm schema: %v", err)
 	}

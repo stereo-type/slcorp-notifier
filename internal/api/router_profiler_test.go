@@ -87,7 +87,7 @@ func TestGeneratedOpenAPIAndScalarDocs(t *testing.T) {
 		t.Fatalf("openapi status = %d, body = %s", res.Code, res.Body.String())
 	}
 	body := res.Body.String()
-	for _, expected := range []string{"openapi: 3.1.0", "title: Remarka API", "/health/live:", "/health/ready:", "/v1:"} {
+	for _, expected := range []string{"openapi: 3.1.0", "title: Remarka API", "/health/live:", "/health/ready:", "/v1:", "/v1/users:"} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("generated spec does not contain %q:\n%s", expected, body)
 		}

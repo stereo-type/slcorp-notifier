@@ -21,6 +21,7 @@ import (
 	"remarka/internal/infra/kafka"
 	"remarka/internal/infra/profiler"
 	"remarka/internal/infra/telemetry"
+	"remarka/internal/modules/users"
 	redisstore "remarka/internal/storage/redis"
 )
 
@@ -74,6 +75,7 @@ func run() error {
 	}
 
 	readiness := make(map[string]handler.Checker)
+	var userRepo users.Repository
 
 	if cfg.Postgres.DSN != "" {
 		gormDB, err := database.NewGORM(cfg.Postgres.DSN)
@@ -86,6 +88,7 @@ func run() error {
 		}
 		defer sqlDB.Close() //nolint:errcheck
 		readiness["postgres"] = sqlChecker{db: sqlDB}
+		userRepo = users.NewRepository(gormDB)
 	}
 
 	var redisClient *goredis.Client
@@ -110,6 +113,7 @@ func run() error {
 		Logger:          logger,
 		Metrics:         telemetry.NewMetrics(),
 		Health:          healthHandler,
+		Users:           userRepo,
 		ProfilerHandler: profilerHandler,
 		ProfilerEnabled: cfg.Profiler.Enabled,
 	})

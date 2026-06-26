@@ -18,12 +18,14 @@ import (
 	"remarka/internal/api/middleware"
 	"remarka/internal/infra/profiler"
 	"remarka/internal/infra/telemetry"
+	"remarka/internal/modules/users"
 )
 
 type RouterDeps struct {
 	Logger          *zap.Logger
 	Metrics         *telemetry.Metrics
 	Health          *handler.HealthHandler
+	Users           users.Repository
 	ProfilerHandler *profiler.Handler
 	ProfilerEnabled bool
 }
@@ -64,6 +66,7 @@ func NewRouter(deps RouterDeps) http.Handler {
 
 	api := humachi.New(r, humaConfig())
 	registerOperations(api, deps.Health)
+	users.RegisterAPI(api, deps.Users)
 
 	return otelhttp.NewHandler(r, "remarka-http")
 }
@@ -79,6 +82,7 @@ func humaConfig() huma.Config {
 	config.Tags = []*huma.Tag{
 		{Name: "System", Description: "Application metadata and bootstrap endpoints."},
 		{Name: "Health", Description: "Liveness and readiness probes."},
+		{Name: "Users", Description: "CRM users and staff accounts."},
 	}
 	return config
 }
