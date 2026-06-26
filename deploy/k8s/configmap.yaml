@@ -13,4 +13,3 @@ data:
   APP_REDIS_ADDR: "redis:6379"
   APP_KAFKA_BROKERS: "redpanda:9092"
   APP_KAFKA_CONSUMER_GROUP: "remarka-workers"
-  APP_DOCS_OPENAPI_PATH: "docs/openapi.yaml"

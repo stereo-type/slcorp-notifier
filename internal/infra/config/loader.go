@@ -58,6 +58,6 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("s3.bucket", "remarka-files")
 	v.SetDefault("s3.region", "us-east-1")
 	v.SetDefault("s3.endpoint", "")
-	v.SetDefault("docs.openapi_path", "docs/openapi.yaml")
 	v.SetDefault("observability.otel_endpoint", "")
+	v.SetDefault("profiler.enabled", false)
 }

@@ -1,6 +1,6 @@
 # Remarka
 
-Backend-каркас Remarka: Go API, worker, PostgreSQL, Redis, Redpanda/Kafka, MinIO, Mailpit, Jaeger.
+Backend-каркас Remarka: Go API, worker, PostgreSQL, Redis, Redpanda/Kafka, MinIO, Mailpit, Tempo/Grafana, Huma/Scalar API docs.
 
 ## Требования
 
@@ -31,9 +31,11 @@ API будет доступен:
 
 - Health: http://localhost:8080/health/live
 - Readiness: http://localhost:8080/health/ready
-- Docs: http://localhost:8080/api/docs
-- OpenAPI: http://localhost:8080/api/openapi.yaml
+- Docs UI: http://localhost:8080/api/docs
+- Generated OpenAPI: http://localhost:8080/api/openapi.yaml
 - Metrics: http://localhost:8080/metrics
+- Dev profiler: http://localhost:8080/debug/profiler
+- Go pprof: http://localhost:8080/debug/pprof/
 
 ## Локальные сервисы
 
@@ -43,7 +45,8 @@ API будет доступен:
 - Kafka UI: http://localhost:8090
 - MinIO: http://localhost:9001
 - Mailpit: http://localhost:8025
-- Jaeger: http://localhost:16686
+- Grafana: http://localhost:3002
+- Tempo: http://localhost:3200
 
 Порты заданы в `.env`. Если порт занят, поменяй значение в `.env` до запуска `make docker-up`.
 

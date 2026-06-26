@@ -9,8 +9,8 @@ type Config struct {
 	Redis         RedisConfig
 	Kafka         KafkaConfig
 	S3            S3Config
-	Docs          DocsConfig
 	Observability ObservabilityConfig
+	Profiler      ProfilerConfig
 }
 
 type AppConfig struct {
@@ -48,10 +48,10 @@ type S3Config struct {
 	SecretAccessKey string `mapstructure:"secret_access_key"`
 }
 
-type DocsConfig struct {
-	OpenAPIPath string `mapstructure:"openapi_path"`
-}
-
 type ObservabilityConfig struct {
 	OTelEndpoint string `mapstructure:"otel_endpoint"`
+}
+
+type ProfilerConfig struct {
+	Enabled bool `mapstructure:"enabled"`
 }

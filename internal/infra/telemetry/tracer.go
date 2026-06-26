@@ -17,9 +17,7 @@ import (
 // InitTracer инициализирует OTel TracerProvider.
 // Если endpoint пустой и локальные exporters не переданы, включается noop.
 func InitTracer(ctx context.Context, serviceName, endpoint string, extraExporters ...sdktrace.SpanExporter) (func(context.Context) error, error) {
-	exporters := make([]sdktrace.SpanExporter, 0, len(extraExporters)+1)
-	exporters = append(exporters, extraExporters...)
-
+	var otlpExporter sdktrace.SpanExporter
 	if endpoint != "" {
 		exporter, err := otlptracegrpc.New(ctx,
 			otlptracegrpc.WithEndpoint(endpoint),
@@ -28,10 +26,10 @@ func InitTracer(ctx context.Context, serviceName, endpoint string, extraExporter
 		if err != nil {
 			return nil, fmt.Errorf("create otlp exporter: %w", err)
 		}
-		exporters = append(exporters, exporter)
+		otlpExporter = exporter
 	}
 
-	if len(exporters) == 0 {
+	if len(extraExporters) == 0 && otlpExporter == nil {
 		otel.SetTracerProvider(noop.NewTracerProvider())
 		otel.SetTextMapPropagator(propagation.TraceContext{})
 		return func(_ context.Context) error { return nil }, nil
@@ -39,10 +37,7 @@ func InitTracer(ctx context.Context, serviceName, endpoint string, extraExporter
 
 	res, err := resource.Merge(
 		resource.Default(),
-		resource.NewWithAttributes(
-			semconv.SchemaURL,
-			semconv.ServiceName(serviceName),
-		),
+		resource.NewSchemaless(semconv.ServiceName(serviceName)),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("create otel resource: %w", err)
@@ -51,8 +46,11 @@ func InitTracer(ctx context.Context, serviceName, endpoint string, extraExporter
 	options := []sdktrace.TracerProviderOption{
 		sdktrace.WithResource(res),
 	}
-	for _, exporter := range exporters {
-		options = append(options, sdktrace.WithBatcher(exporter))
+	for _, exporter := range extraExporters {
+		options = append(options, sdktrace.WithSyncer(exporter))
+	}
+	if otlpExporter != nil {
+		options = append(options, sdktrace.WithBatcher(otlpExporter))
 	}
 
 	tp := sdktrace.NewTracerProvider(options...)

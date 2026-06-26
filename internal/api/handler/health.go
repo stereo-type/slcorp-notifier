@@ -20,12 +20,12 @@ func NewHealthHandler(checkers map[string]Checker) *HealthHandler {
 	return &HealthHandler{checkers: checkers}
 }
 
-func (h *HealthHandler) Live(w http.ResponseWriter, _ *http.Request) {
-	writeJSON(w, http.StatusOK, dto.HealthResponse{Status: "ok"})
+func (h *HealthHandler) LiveStatus() dto.HealthResponse {
+	return dto.HealthResponse{Status: "ok"}
 }
 
-func (h *HealthHandler) Ready(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+func (h *HealthHandler) ReadyStatus(ctx context.Context) (dto.ReadyResponse, int) {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 
 	results := make(map[string]string, len(h.checkers))
@@ -48,5 +48,14 @@ func (h *HealthHandler) Ready(w http.ResponseWriter, r *http.Request) {
 	if !allOK {
 		status = http.StatusServiceUnavailable
 	}
-	writeJSON(w, status, dto.ReadyResponse{Status: results})
+	return dto.ReadyResponse{Status: results}, status
+}
+
+func (h *HealthHandler) Live(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusOK, h.LiveStatus())
+}
+
+func (h *HealthHandler) Ready(w http.ResponseWriter, r *http.Request) {
+	body, status := h.ReadyStatus(r.Context())
+	writeJSON(w, status, body)
 }

@@ -86,5 +86,5 @@ migrate-status: require-atlas
 
 # API docs
 docs:
-	@echo "OpenAPI spec: docs/openapi.yaml"
-	@echo "Runtime docs: http://localhost:$${APP_SERVER_PORT:-8080}/api/docs"
+	@echo "Generated OpenAPI: http://localhost:$${APP_SERVER_PORT:-8080}/api/openapi.yaml"
+	@echo "Scalar UI: http://localhost:$${APP_SERVER_PORT:-8080}/api/docs"

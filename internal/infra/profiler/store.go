@@ -3,6 +3,7 @@ package profiler
 import (
 	"context"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -86,9 +87,8 @@ func NewStore() *Store {
 
 func (s *Store) add(traceID string, span *Span) {
 	// Игнорируем сами запросы к профайлеру
-	if span.Attrs["url.path"] != "" {
-		path := span.Attrs["url.path"]
-		if len(path) >= 14 && path[:14] == "/debug/profile" {
+	if path := span.Attrs["url.path"]; path != "" {
+		if strings.HasPrefix(path, "/debug/profiler") || strings.HasPrefix(path, "/debug/pprof") {
 			return
 		}
 	}

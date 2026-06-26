@@ -9,6 +9,5 @@ RUN CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o /app/bin/api ./cmd/api
 FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app
 COPY --from=builder /app/bin/api /api
-COPY --from=builder /app/docs/openapi.yaml /app/docs/openapi.yaml
 EXPOSE 8080
 ENTRYPOINT ["/api"]

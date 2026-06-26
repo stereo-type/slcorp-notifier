@@ -14,8 +14,8 @@
 
 - [x] Старый notification-service домен, API, workers, proto, SDK, ClickHouse и старые SQL migrations удалены из backend-каркаса.
 - [x] Go module переименован в `remarka`.
-- [x] Backend skeleton собран: API, worker, graceful shutdown, health/readiness, metrics, request logging, request ID, static OpenAPI docs.
-- [x] Инфраструктурный compose-каркас готов для PostgreSQL, Redis, Redpanda/Kafka UI, MinIO, Mailpit и Jaeger.
+- [x] Backend skeleton собран: API, worker, graceful shutdown, health/readiness, metrics, request logging, request ID, Huma-generated OpenAPI docs.
+- [x] Инфраструктурный compose-каркас готов для PostgreSQL, Redis, Redpanda/Kafka UI, MinIO, Mailpit, Tempo и Grafana.
 - [x] Dev-команды `make dev`, `make dev-api`, `make dev-worker`, `make test`, `make lint`, `make migrate-*`, `make docs` добавлены.
 - [x] Hot reload backend через Air настроен для API и worker.
 - [x] GORM подключен как основной ORM для будущих доменных моделей; Atlas GORM Provider подключен для генерации versioned migrations.
@@ -62,7 +62,8 @@
   - [x] `kafka-ui` - локальный UI для Kafka/Redpanda.
   - [x] `minio` - локальное S3-хранилище файлов.
   - [x] `mailpit` - локальная проверка email.
-  - [x] `jaeger` - локальный OTLP collector/UI для tracing.
+  - [x] `tempo` - локальное OTLP-хранилище traces.
+  - [x] `grafana` - локальный UI для просмотра traces через Tempo.
 
 - [ ] Базовые dev-команды готовы для backend skeleton, frontend/seed еще впереди:
   - [x] `make dev` - поднимает Docker infra и API через Air.
@@ -88,8 +89,8 @@
   - [x] `APP_KAFKA_BROKERS`
   - [x] `APP_S3_ENDPOINT`
   - [x] `APP_S3_BUCKET`
-  - [x] `APP_DOCS_OPENAPI_PATH`
   - [x] `APP_OBSERVABILITY_OTEL_ENDPOINT`
+  - [x] `APP_PROFILER_ENABLED`
   - [ ] `JWT_PRIVATE_KEY`
   - [ ] `JWT_PUBLIC_KEY`
   - [ ] `CORS_ALLOWED_ORIGINS`
@@ -108,6 +109,7 @@
 - [x] Metrics endpoint `/metrics` под Prometheus.
 - [ ] OpenTelemetry traces для HTTP, DB, Kafka producer/consumer. Частично готово: tracer bootstrap, HTTP wrapper, Kafka producer trace context; DB/GORM и consumer tracing еще нужно довести.
 - [x] Dev profiler endpoint `/debug/profiler`.
+- [x] Go runtime profiler endpoint `/debug/pprof/` для CPU/memory/goroutines.
 
 ### CI/CD
 
@@ -476,7 +478,7 @@ make test
 
 ### API-first контракт
 
-- [ ] Описать OpenAPI до frontend-разработки. Частично готово: создан базовый `docs/openapi.yaml` для skeleton endpoints.
+- [x] Подключить Huma-generated OpenAPI и Scalar UI для skeleton endpoints; доменные endpoints описывать через typed Huma operations до frontend-разработки.
 - [ ] Сгенерировать TypeScript client для frontend.
 - [ ] Все ошибки возвращать в едином формате. Частично готово: `ErrorResponse`/`APIError` DTO и JSON helpers добавлены, доменные routes еще не созданы:
 
@@ -505,7 +507,7 @@ make test
 - [x] Migration tooling: Atlas GORM Provider + `make migrate-*` commands.
 - [x] Health checks.
 - [x] Logging and request ID.
-- [x] Static OpenAPI docs route `/api/docs` and spec route `/api/openapi.yaml`.
+- [x] Huma-generated OpenAPI spec route `/api/openapi.yaml` and Scalar UI route `/api/docs`.
 
 #### Milestone 2: Auth and tenancy
 

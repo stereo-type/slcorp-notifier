@@ -54,15 +54,23 @@ func run() error {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	profilerStore := profiler.NewStore()
-	profilerExporter := profiler.NewExporter(profilerStore)
-	profilerHandler := profiler.NewHandler(profilerStore)
-
-	shutdownTracer, err := telemetry.InitTracer(ctx, cfg.App.Name+"-api", cfg.Observability.OTelEndpoint, profilerExporter)
-	if err != nil {
-		logger.Warn("otel tracer init failed", zap.Error(err))
+	var profilerHandler *profiler.Handler
+	if cfg.Profiler.Enabled {
+		profilerStore := profiler.NewStore()
+		profilerHandler = profiler.NewHandler(profilerStore)
+		shutdownTracer, err := telemetry.InitTracer(ctx, cfg.App.Name+"-api", cfg.Observability.OTelEndpoint, profiler.NewExporter(profilerStore))
+		if err != nil {
+			logger.Warn("otel tracer init failed", zap.Error(err))
+		} else {
+			defer func() { _ = shutdownTracer(context.Background()) }()
+		}
 	} else {
-		defer func() { _ = shutdownTracer(context.Background()) }()
+		shutdownTracer, err := telemetry.InitTracer(ctx, cfg.App.Name+"-api", cfg.Observability.OTelEndpoint)
+		if err != nil {
+			logger.Warn("otel tracer init failed", zap.Error(err))
+		} else {
+			defer func() { _ = shutdownTracer(context.Background()) }()
+		}
 	}
 
 	readiness := make(map[string]handler.Checker)
@@ -103,7 +111,7 @@ func run() error {
 		Metrics:         telemetry.NewMetrics(),
 		Health:          healthHandler,
 		ProfilerHandler: profilerHandler,
-		DocsPath:        cfg.Docs.OpenAPIPath,
+		ProfilerEnabled: cfg.Profiler.Enabled,
 	})
 
 	server := &http.Server{

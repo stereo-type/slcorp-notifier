@@ -2,6 +2,7 @@ package middleware
 
 import (
 	"net/http"
+	"strings"
 	"time"
 
 	"go.uber.org/zap"
@@ -11,6 +12,11 @@ import (
 func Logger(logger *zap.Logger) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if skipRequestLog(r.URL.Path) {
+				next.ServeHTTP(w, r)
+				return
+			}
+
 			start := time.Now()
 			rw := &responseWriter{ResponseWriter: w, status: http.StatusOK}
 
@@ -25,6 +31,11 @@ func Logger(logger *zap.Logger) func(http.Handler) http.Handler {
 			)
 		})
 	}
+}
+
+func skipRequestLog(path string) bool {
+	return strings.HasPrefix(path, "/debug/profiler/api/") ||
+		strings.HasPrefix(path, "/debug/pprof")
 }
 
 // responseWriter оборачивает http.ResponseWriter для захвата статус-кода.
